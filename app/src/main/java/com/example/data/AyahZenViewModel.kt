@@ -1,0 +1,1149 @@
+package com.example.data
+
+import android.Manifest
+import android.app.Application
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.location.LocationListener
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.R
+import com.example.audio.QuranAudioDownloader
+import com.example.audio.QuranPlaybackManager
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+
+data class AyahZenUiState(
+    val settings: UserSettings = UserSettings(),
+    val currentTimeText: String = "00:00",
+    val currentSecondsText: String = "00",
+    val currentPeriodText: String = "AM",
+    val gregorianDateText: String = "",
+    val hijriDate: HijriDateInfo = PrayerCalculator.gregorianToHijri(),
+    val prayerTimes: PrayerTimeData = PrayerCalculator.getPrayerTimes(UserSettings()),
+    val nextPrayer: NextPrayerInfo = NextPrayerInfo("Fajr", "05:00 AM", "00:00:00", 0.5f),
+    val currentPrayerName: String = "",
+    val isSyncingPrayerTimes: Boolean = false,
+    val prayerSyncStatusNote: String? = null,
+    val prayerChecked: Map<String, Boolean> = mapOf(
+        "Fajr" to false,
+        "Dhuhr" to false,
+        "Asr" to false,
+        "Maghrib" to false,
+        "Isha" to false
+    ),
+    val streakDays: Int = 1,
+    val tasbeehCount: Int = 0,
+    val tasbeehTarget: Int = 33,
+    val tasbeehPhraseIndex: Int = 0,
+    val tasbeehLifetime: Int = 0,
+    val bookmarkedAyahKeys: Set<String> = emptySet(),
+    val qiblaBearing: Double = 0.0,
+    val kaabaDistanceKm: Int = 0,
+    val altitudeMeters: Double = 0.0
+) {
+    val completedPrayersCount: Int get() = prayerChecked.values.count { it }
+    val prayerProgressFraction: Float get() = completedPrayersCount / 5f
+}
+
+class AyahZenViewModel(application: Application) : AndroidViewModel(application) {
+    private val repo = PreferencesRepository(application)
+    private val prayerTimesRepo = PrayerTimesRepository(application)
+    private val quranRepo = QuranRepository(application)
+    private val tafsirRepo = TafsirRepository()
+    private val _uiState = MutableStateFlow(createInitialState())
+    val uiState: StateFlow<AyahZenUiState> = _uiState.asStateFlow()
+
+    private val _scheduleDayState = MutableStateFlow(
+        PrayerScheduleDayState(
+            dayOffset = 0,
+            prayerTimes = _uiState.value.prayerTimes,
+            hijriDate = _uiState.value.hijriDate
+        )
+    )
+    val scheduleDayState: StateFlow<PrayerScheduleDayState> = _scheduleDayState.asStateFlow()
+
+    private val _surahs = MutableStateFlow(IslamicData.sampleSurahs)
+    val surahs: StateFlow<List<Surah>> = _surahs.asStateFlow()
+
+    private val downloader = QuranAudioDownloader(application, viewModelScope)
+    val downloadStates: StateFlow<Map<Int, SurahDownloadState>> = downloader.downloadStates
+
+    internal val playbackManager = QuranPlaybackManager(
+        context = application,
+        scope = viewModelScope,
+        downloader = downloader,
+        initialReciter = ReciterCatalog.findById(_uiState.value.settings.selectedReciterId),
+        initialRepeatMode = _uiState.value.settings.recitationRepeatMode,
+        initialAutoPlayNextSurah = _uiState.value.settings.autoPlayNextSurah,
+        initialTranslationKey = _uiState.value.settings.selectedTranslationKey
+    )
+    val recitationState: StateFlow<RecitationState> = playbackManager.recitationState
+    val reciters: List<Reciter> = ReciterCatalog.reciters
+
+    private val _tafsirState = MutableStateFlow(
+        AyahTafsirState(
+            selectedSource = TafsirCatalog.findById(_uiState.value.settings.selectedTafsirSourceId)
+        )
+    )
+    val tafsirState: StateFlow<AyahTafsirState> = _tafsirState.asStateFlow()
+
+    private val _multiAyahTafsirMap = MutableStateFlow<Map<String, AyahTafsirState>>(emptyMap())
+    val multiAyahTafsirMap: StateFlow<Map<String, AyahTafsirState>> = _multiAyahTafsirMap.asStateFlow()
+
+    private val _translationsState = MutableStateFlow(
+        AyahTranslationsState(
+            selectedKey = _uiState.value.settings.selectedTranslationKey
+        )
+    )
+    val translationsState: StateFlow<AyahTranslationsState> = _translationsState.asStateFlow()
+
+    val tafsirSources: List<TafsirSource> = TafsirCatalog.sources
+    val translationEditions: List<TranslationEdition> = TranslationCatalog.editions
+
+    private var lastNotifiedKey: String? = null
+    private var locationListener: LocationListener? = null
+    private var timeChangeReceiver: BroadcastReceiver? = null
+    private var currentAyahTranslationsJob: kotlinx.coroutines.Job? = null
+    private var readingTafsirJob: kotlinx.coroutines.Job? = null
+    private var readingTafsirKey: String? = null
+    private var playSurahJob: kotlinx.coroutines.Job? = null
+    private var prayerSyncJob: kotlinx.coroutines.Job? = null
+    private var scheduleDayJob: kotlinx.coroutines.Job? = null
+    private var lastSyncedSignature: String? = null
+    private var lastTickerDateKey: String = ""
+    private var catalogLoadDeferred: Deferred<List<Surah>>? = null
+
+    init {
+        playbackManager.updateCatalog(_surahs.value)
+        playbackManager.reattachActiveSessionIfRunning()
+        ensureNotificationChannel(application)
+        registerSystemTimeReceiver(application)
+        refreshLocationIfPermitted()
+        registerLocationUpdatesIfPermitted()
+        syncPrayerTimes(force = false)
+        startClockTicker()
+        loadFullQuranCatalog()
+        observeRecitationAyahForTranslations()
+    }
+
+    private fun observeRecitationAyahForTranslations() {
+        viewModelScope.launch {
+            var lastSurah: Int? = null
+            var lastAyah: Int = -1
+            recitationState.collect { state ->
+                val surah = state.currentSurahNumber
+                val ayah = state.currentAyahInSurah
+                if (surah != null && (surah != lastSurah || ayah != lastAyah)) {
+                    lastSurah = surah
+                    lastAyah = ayah
+                    loadTranslationsForCurrentAyah(surah, ayah)
+                }
+            }
+        }
+    }
+
+    private fun cachedTafsirState(
+        surahNumber: Int,
+        ayahInSurah: Int,
+        source: TafsirSource
+    ): AyahTafsirState? {
+        val cached = tafsirRepo.getCachedTafsir(surahNumber, ayahInSurah, source)
+        if (cached != null) {
+            return AyahTafsirState(
+                surahNumber = surahNumber,
+                ayahNumberInSurah = ayahInSurah,
+                selectedSource = source,
+                tafsirText = cached,
+                isLoading = false,
+                isOffline = false,
+                isUnavailable = false
+            )
+        }
+        if (tafsirRepo.isTafsirMarkedUnavailable(surahNumber, ayahInSurah, source)) {
+            return AyahTafsirState(
+                surahNumber = surahNumber,
+                ayahNumberInSurah = ayahInSurah,
+                selectedSource = source,
+                tafsirText = "",
+                isLoading = false,
+                isOffline = false,
+                isUnavailable = true
+            )
+        }
+        return null
+    }
+
+    fun selectTafsirSource(sourceId: Int) {
+        val newSource = TafsirCatalog.findById(sourceId)
+
+        // Remember user's preferred Tafsir source (used exclusively by the Quran reading view)
+        val updatedSettings = _uiState.value.settings.copy(selectedTafsirSourceId = sourceId)
+        updateSettings(updatedSettings)
+
+        // Cancel in-flight reading tafsir loads and clear previous scholar entry so explanations are never mixed
+        readingTafsirJob?.cancel()
+        readingTafsirKey = null
+        _multiAyahTafsirMap.value = emptyMap()
+        _tafsirState.update {
+            it.copy(
+                selectedSource = newSource,
+                tafsirText = "",
+                isLoading = false,
+                isUnavailable = false,
+                errorMessage = null
+            )
+        }
+    }
+
+    fun loadAyahTafsirForReading(surahNumber: Int, ayahInSurah: Int) {
+        val currentSource = _tafsirState.value.selectedSource
+        val key = "$surahNumber:$ayahInSurah"
+        val existing = _multiAyahTafsirMap.value[key]
+        if (existing != null &&
+            existing.selectedSource.id == currentSource.id &&
+            ((existing.isLoading && readingTafsirJob?.isActive == true) ||
+                existing.tafsirText.isNotBlank() ||
+                existing.isUnavailable)
+        ) {
+            return
+        }
+
+        readingTafsirJob?.cancel()
+        readingTafsirKey = key
+
+        val cached = cachedTafsirState(surahNumber, ayahInSurah, currentSource)
+        if (cached != null) {
+            _multiAyahTafsirMap.value = mapOf(key to cached)
+            return
+        }
+
+        // Keep only the single currently opened reading Ayah in view state
+        _multiAyahTafsirMap.value = mapOf(
+            key to AyahTafsirState(
+                surahNumber = surahNumber,
+                ayahNumberInSurah = ayahInSurah,
+                selectedSource = currentSource,
+                isLoading = true
+            )
+        )
+
+        readingTafsirJob = viewModelScope.launch {
+            val ayah = findAyah(surahNumber, ayahInSurah)
+            val result = tafsirRepo.getTafsir(surahNumber, ayahInSurah, currentSource, ayah)
+            if (_tafsirState.value.selectedSource.id == currentSource.id &&
+                readingTafsirKey == key
+            ) {
+                _multiAyahTafsirMap.value = mapOf(key to result)
+            }
+        }
+    }
+
+    fun selectTranslationEdition(key: String) {
+        val edition = TranslationCatalog.findByKey(key) ?: return
+        if (_uiState.value.settings.selectedTranslationKey == edition.key) return
+        updateSettings(
+            _uiState.value.settings.copy(
+                selectedTranslationKey = edition.key,
+                selectedTranslationKeys = setOf(edition.key),
+                translationLanguage = TranslationCatalog.displayLabel(edition)
+            )
+        )
+    }
+
+    fun loadTranslationsForCurrentAyah(surahNumber: Int, ayahInSurah: Int) {
+        val selectedEdition = TranslationCatalog.resolveSingle(_uiState.value.settings.selectedTranslationKey)
+        val singleEditionList = listOf(selectedEdition)
+        val bundledAyah = findAyah(surahNumber, ayahInSurah)
+
+        // Seed instantaneously with the bundled or already-cached single translation
+        val instantItems = tafsirRepo.getBundledAndCachedTranslations(
+            surahNumber = surahNumber,
+            ayahInSurah = ayahInSurah,
+            bundledAyah = bundledAyah,
+            selectedEditions = singleEditionList
+        ).filter { it.key == selectedEdition.key }.take(1)
+        val isMissing = instantItems.isEmpty()
+
+        currentAyahTranslationsJob?.cancel()
+        _translationsState.value = AyahTranslationsState(
+            surahNumber = surahNumber,
+            ayahNumberInSurah = ayahInSurah,
+            selectedKey = selectedEdition.key,
+            items = instantItems,
+            selectedKeys = setOf(selectedEdition.key),
+            isLoading = isMissing,
+            unavailableKeys = emptySet()
+        )
+
+        if (!isMissing) return
+
+        currentAyahTranslationsJob = viewModelScope.launch {
+            val (fetchedItems, unavailableKeys) = tafsirRepo.getTranslations(
+                surahNumber = surahNumber,
+                ayahInSurah = ayahInSurah,
+                bundledAyah = bundledAyah,
+                selectedEditions = singleEditionList
+            )
+            val activeState = recitationState.value
+            val latestKey = TranslationCatalog.resolveSingle(
+                _uiState.value.settings.selectedTranslationKey
+            ).key
+            if (activeState.currentSurahNumber == surahNumber &&
+                activeState.currentAyahInSurah == ayahInSurah &&
+                latestKey == selectedEdition.key
+            ) {
+                _translationsState.value = AyahTranslationsState(
+                    surahNumber = surahNumber,
+                    ayahNumberInSurah = ayahInSurah,
+                    selectedKey = selectedEdition.key,
+                    items = fetchedItems.filter { it.key == selectedEdition.key }.take(1),
+                    selectedKeys = setOf(selectedEdition.key),
+                    isLoading = false,
+                    unavailableKeys = unavailableKeys.filterTo(linkedSetOf()) { it == selectedEdition.key }
+                )
+            }
+        }
+    }
+
+    private fun findAyah(surahNumber: Int, ayahInSurah: Int): Ayah? {
+        val surah = _surahs.value.firstOrNull { it.number == surahNumber }
+            ?: IslamicData.sampleSurahs.firstOrNull { it.number == surahNumber }
+        return surah?.ayahs?.firstOrNull { it.numberInSurah == ayahInSurah }
+    }
+
+    private fun ensureFullCatalogDeferred(): Deferred<List<Surah>> {
+        val existing = catalogLoadDeferred
+        if (existing != null) return existing
+        val created = viewModelScope.async {
+            val loaded = quranRepo.loadAllSurahs()
+            _surahs.value = loaded
+            playbackManager.updateCatalog(loaded)
+            downloader.refreshStatesForReciter(_uiState.value.settings.selectedReciterId, loaded)
+            val active = recitationState.value
+            if (active.currentSurahNumber != null) {
+                loadTranslationsForCurrentAyah(active.currentSurahNumber, active.currentAyahInSurah)
+            }
+            loaded
+        }
+        catalogLoadDeferred = created
+        return created
+    }
+
+    private fun loadFullQuranCatalog() {
+        ensureFullCatalogDeferred()
+    }
+
+    fun playSurah(surahNumber: Int, startAyahInSurah: Int = 1) {
+        playSurahJob?.cancel()
+        val hasSurahAlready = _surahs.value.any { it.number == surahNumber }
+        if (hasSurahAlready) {
+            playbackManager.playSurah(surahNumber, startAyahInSurah)
+            if (_surahs.value.size < 114) {
+                ensureFullCatalogDeferred()
+            }
+        } else {
+            playSurahJob = viewModelScope.launch {
+                ensureFullCatalogDeferred().await()
+                playbackManager.playSurah(surahNumber, startAyahInSurah)
+            }
+        }
+    }
+
+    fun toggleRecitationPlayPause() = playbackManager.togglePlayPause()
+
+    fun skipNextAyahOrSurah() = playbackManager.skipNext()
+
+    fun skipPreviousAyahOrSurah() = playbackManager.skipPrevious()
+
+    fun skipNextSurah() {
+        val current = recitationState.value.currentSurahNumber ?: return
+        val maxSurah = _surahs.value.lastOrNull()?.number?.coerceAtLeast(114) ?: 114
+        if (current >= maxSurah) return
+        val nextSurah = current + 1
+        if (_surahs.value.any { it.number == nextSurah }) {
+            playbackManager.skipNextSurah()
+        } else {
+            playSurah(nextSurah, startAyahInSurah = 1)
+        }
+    }
+
+    fun skipPreviousSurah() {
+        val current = recitationState.value.currentSurahNumber ?: return
+        if (current <= 1) return
+        val prevSurah = current - 1
+        if (_surahs.value.any { it.number == prevSurah }) {
+            playbackManager.skipPreviousSurah()
+        } else {
+            playSurah(prevSurah, startAyahInSurah = 1)
+        }
+    }
+
+    fun selectRecitationAyah(ayahInSurah: Int) = playbackManager.selectAyah(ayahInSurah)
+
+    fun seekRecitationTo(positionMs: Long) = playbackManager.seekTo(positionMs)
+
+    fun cycleRecitationRepeatMode() {
+        val next = playbackManager.cycleRepeatMode()
+        updateSettings(_uiState.value.settings.copy(recitationRepeatMode = next))
+    }
+
+    fun toggleAutoPlayNextSurah() {
+        val next = !_uiState.value.settings.autoPlayNextSurah
+        updateSettings(_uiState.value.settings.copy(autoPlayNextSurah = next))
+    }
+
+    fun selectReciter(reciterId: String) {
+        updateSettings(_uiState.value.settings.copy(selectedReciterId = reciterId))
+        playbackManager.selectReciter(reciterId)
+        downloader.refreshStatesForReciter(reciterId, _surahs.value)
+    }
+
+    fun downloadSurahForOffline(surahNumber: Int) {
+        val surah = _surahs.value.firstOrNull { it.number == surahNumber } ?: return
+        val reciter = ReciterCatalog.findById(_uiState.value.settings.selectedReciterId)
+        downloader.downloadSurah(reciter, surah)
+    }
+
+    fun cancelSurahDownload(surahNumber: Int) {
+        val surah = _surahs.value.firstOrNull { it.number == surahNumber } ?: return
+        downloader.cancelDownload(_uiState.value.settings.selectedReciterId, surahNumber, surah.numberOfAyahs)
+    }
+
+    fun deleteOfflineSurah(surahNumber: Int) {
+        val surah = _surahs.value.firstOrNull { it.number == surahNumber } ?: return
+        downloader.deleteDownloadedSurah(_uiState.value.settings.selectedReciterId, surahNumber, surah.numberOfAyahs)
+    }
+
+    fun loadSurahTransliterationIfNeeded(surahNumber: Int) {
+        val target = _surahs.value.firstOrNull { it.number == surahNumber } ?: return
+        if (target.ayahs.all { !it.transliteration.isNullOrBlank() }) return
+        viewModelScope.launch {
+            val map = quranRepo.fetchTransliterationForSurah(surahNumber)
+            if (map.isNotEmpty()) {
+                _surahs.update { list ->
+                    list.map { s ->
+                        if (s.number != surahNumber) s
+                        else s.copy(
+                            ayahs = s.ayahs.map { a ->
+                                if (!a.transliteration.isNullOrBlank()) a
+                                else a.copy(transliteration = map[a.numberInSurah])
+                            }
+                        )
+                    }
+                }
+                playbackManager.updateCatalog(_surahs.value)
+            }
+        }
+    }
+
+    private fun resolveEffectiveSettings(settings: UserSettings, deviceTz: TimeZone): UserSettings {
+        return if (settings.locationSource == LocationSource.AUTO_GPS || settings.timezone.isBlank()) {
+            settings.copy(timezone = deviceTz.id)
+        } else {
+            settings
+        }
+    }
+
+    private fun resolvePrayerData(
+        settings: UserSettings,
+        date: Date,
+        altitudeMeters: Double
+    ): Pair<PrayerTimeData, HijriDateInfo> {
+        val tzId = settings.timezone.ifBlank { TimeZone.getDefault().id }
+        if (settings.hasCoordinates) {
+            val cached = prayerTimesRepo.getCachedDay(settings, date)
+            if (cached != null) {
+                val mapped = AladhanMapper.toPrayerTimeData(
+                    cached = cached,
+                    settings = settings,
+                    date = date,
+                    displayTimezoneOverride = tzId
+                )
+                if (mapped != null) return mapped
+            }
+        }
+        val tz = TimeZone.getTimeZone(tzId)
+        return PrayerCalculator.getPrayerTimes(settings, date, altitudeMeters) to
+            PrayerCalculator.gregorianToHijri(date, timeZone = tz)
+    }
+
+    private fun prayerSyncSignature(settings: UserSettings, date: Date): String? {
+        if (!settings.hasCoordinates) return null
+        return AladhanMapper.buildQueryParams(settings, date).cacheKey
+    }
+
+    private fun computeNextPrayer(
+        settings: UserSettings,
+        prayerTimes: PrayerTimeData,
+        now: Date,
+        altitudeMeters: Double
+    ): NextPrayerInfo {
+        val tomorrowFajr = if (PrayerCalculator.hasPrayerPassed(prayerTimes.isha, prayerTimes.timezone, now)) {
+            val tz = if (prayerTimes.timezone.isNotBlank()) {
+                TimeZone.getTimeZone(prayerTimes.timezone)
+            } else {
+                TimeZone.getDefault()
+            }
+            val tomorrow = Calendar.getInstance(tz).apply {
+                time = now
+                add(Calendar.DAY_OF_YEAR, 1)
+            }.time
+            resolvePrayerData(settings, tomorrow, altitudeMeters).first.fajr
+        } else {
+            null
+        }
+        return PrayerCalculator.getNextPrayer(prayerTimes, now, tomorrowFajr)
+    }
+
+    private fun createInitialState(): AyahZenUiState {
+        val deviceTz = TimeZone.getDefault()
+        val settings = resolveEffectiveSettings(repo.loadSettings(), deviceTz)
+        val now = Date()
+        val (prayerTimes, resolvedHijri) = resolvePrayerData(settings, now, 0.0)
+        val nextPrayer = computeNextPrayer(settings, prayerTimes, now, 0.0)
+        val currentPrayer = PrayerCalculator.getCurrentPrayerName(prayerTimes, now)
+        val clockParts = formatClock(now, deviceTz, settings.use24HourFormat)
+        val dateText = formatGregorianDate(now, deviceTz)
+
+        return AyahZenUiState(
+            settings = settings,
+            currentTimeText = clockParts.first,
+            currentSecondsText = clockParts.second,
+            currentPeriodText = clockParts.third,
+            gregorianDateText = dateText,
+            hijriDate = resolvedHijri,
+            prayerTimes = prayerTimes,
+            nextPrayer = nextPrayer,
+            currentPrayerName = currentPrayer,
+            prayerChecked = repo.loadPrayerTrackerForToday(),
+            streakDays = repo.loadStreak(),
+            tasbeehCount = repo.loadTasbeehCount(),
+            tasbeehTarget = repo.loadTasbeehTarget(),
+            tasbeehPhraseIndex = repo.loadTasbeehPhraseIndex(),
+            tasbeehLifetime = repo.loadTasbeehLifetime(),
+            bookmarkedAyahKeys = repo.loadBookmarks(),
+            qiblaBearing = if (settings.hasCoordinates) {
+                PrayerCalculator.calculateQiblaDirection(settings.latitude, settings.longitude)
+            } else 0.0,
+            kaabaDistanceKm = if (settings.hasCoordinates) {
+                PrayerCalculator.calculateDistanceToKaaba(settings.latitude, settings.longitude)
+            } else 0,
+            altitudeMeters = 0.0
+        )
+    }
+
+    private fun startClockTicker() {
+        viewModelScope.launch {
+            while (true) {
+                val now = Date()
+                refreshTimeAndPrayerData(now)
+                val activeTz = TimeZone.getTimeZone(
+                    _uiState.value.prayerTimes.timezone.ifBlank { TimeZone.getDefault().id }
+                )
+                val todayKey = AladhanMapper.formatDatePath(now, activeTz)
+                if (lastTickerDateKey.isNotEmpty() && lastTickerDateKey != todayKey) {
+                    syncPrayerTimes(force = false)
+                }
+                lastTickerDateKey = todayKey
+                delay(1000L)
+            }
+        }
+    }
+
+    fun refreshTimeAndPrayerData(now: Date = Date()) {
+        val deviceTz = TimeZone.getDefault()
+        _uiState.update { state ->
+            val effectiveSettings = resolveEffectiveSettings(state.settings, deviceTz)
+            val (prayerTimes, hijri) = resolvePrayerData(effectiveSettings, now, state.altitudeMeters)
+            val next = computeNextPrayer(effectiveSettings, prayerTimes, now, state.altitudeMeters)
+            val currentPrayer = PrayerCalculator.getCurrentPrayerName(prayerTimes, now)
+            val clockParts = formatClock(now, deviceTz, effectiveSettings.use24HourFormat)
+            val dateText = formatGregorianDate(now, deviceTz)
+            checkBackgroundPrayerAlert(now, effectiveSettings, prayerTimes)
+            state.copy(
+                settings = effectiveSettings,
+                currentTimeText = clockParts.first,
+                currentSecondsText = clockParts.second,
+                currentPeriodText = clockParts.third,
+                gregorianDateText = dateText,
+                hijriDate = hijri,
+                prayerTimes = prayerTimes,
+                nextPrayer = next,
+                currentPrayerName = currentPrayer
+            )
+        }
+    }
+
+    fun syncPrayerTimes(force: Boolean = false) {
+        val deviceTz = TimeZone.getDefault()
+        val effectiveSettings = resolveEffectiveSettings(_uiState.value.settings, deviceTz)
+        if (!effectiveSettings.hasCoordinates) {
+            prayerSyncJob?.cancel()
+            lastSyncedSignature = null
+            _uiState.update { it.copy(isSyncingPrayerTimes = false, prayerSyncStatusNote = null) }
+            return
+        }
+        val now = Date()
+        val params = AladhanMapper.buildQueryParams(effectiveSettings, now)
+        val signature = params.cacheKey
+        if (!force && signature == lastSyncedSignature && prayerSyncJob?.isActive == true) {
+            return
+        }
+        val cachedToday = prayerTimesRepo.getCachedDay(signature)
+        if (!force &&
+            signature == lastSyncedSignature &&
+            cachedToday != null &&
+            cachedToday.isFromLiveSession &&
+            _uiState.value.prayerSyncStatusNote == null
+        ) {
+            return
+        }
+
+        val tz = TimeZone.getTimeZone(effectiveSettings.timezone.ifBlank { deviceTz.id })
+        val tomorrow = Calendar.getInstance(tz).apply {
+            time = now
+            add(Calendar.DAY_OF_YEAR, 1)
+        }.time
+
+        prayerSyncJob?.cancel()
+        lastSyncedSignature = signature
+        _uiState.update { it.copy(isSyncingPrayerTimes = true, prayerSyncStatusNote = null) }
+
+        prayerSyncJob = viewModelScope.launch {
+            val todayDeferred = async {
+                prayerTimesRepo.fetchTimings(effectiveSettings, now, forceRefresh = force)
+            }
+            val tomorrowDeferred = async {
+                prayerTimesRepo.fetchTimings(effectiveSettings, tomorrow, forceRefresh = force)
+            }
+            val todayResult = todayDeferred.await()
+            tomorrowDeferred.await()
+
+            val currentEffective = resolveEffectiveSettings(_uiState.value.settings, TimeZone.getDefault())
+            val currentSig = prayerSyncSignature(currentEffective, now)
+            if (currentSig != signature) return@launch
+
+            if (todayResult.isSuccess) {
+                _uiState.update { it.copy(isSyncingPrayerTimes = false, prayerSyncStatusNote = null) }
+                refreshTimeAndPrayerData(Date())
+                val openOffset = _scheduleDayState.value.dayOffset
+                if (openOffset == 0 || openOffset == 1) {
+                    refreshScheduleDayFromCache(openOffset)
+                }
+            } else {
+                lastSyncedSignature = null
+                val hasCached = prayerTimesRepo.getCachedDay(signature) != null
+                val app = getApplication<Application>()
+                val note = app.getString(
+                    if (hasCached) R.string.prayer_sync_offline_cached
+                    else R.string.prayer_sync_offline_fallback
+                )
+                _uiState.update { it.copy(isSyncingPrayerTimes = false, prayerSyncStatusNote = note) }
+            }
+        }
+    }
+
+    fun refreshPrayerTimesAndLocation() {
+        refreshLocationIfPermitted()
+        syncPrayerTimes(force = true)
+    }
+
+    fun loadScheduleDay(dayOffset: Int, forceRefresh: Boolean = false) {
+        val clampedOffset = dayOffset.coerceIn(-30, 30)
+        val deviceTz = TimeZone.getDefault()
+        val effectiveSettings = resolveEffectiveSettings(_uiState.value.settings, deviceTz)
+        val tz = TimeZone.getTimeZone(effectiveSettings.timezone.ifBlank { deviceTz.id })
+        val targetDate = Calendar.getInstance(tz).apply {
+            time = Date()
+            add(Calendar.DAY_OF_YEAR, clampedOffset)
+        }.time
+        val (resolvedTimes, resolvedHijri) = resolvePrayerData(
+            effectiveSettings,
+            targetDate,
+            _uiState.value.altitudeMeters
+        )
+
+        scheduleDayJob?.cancel()
+        if (!effectiveSettings.hasCoordinates) {
+            _scheduleDayState.value = PrayerScheduleDayState(
+                dayOffset = clampedOffset,
+                prayerTimes = resolvedTimes,
+                hijriDate = resolvedHijri,
+                isLoading = false,
+                statusNote = null
+            )
+            return
+        }
+
+        val params = AladhanMapper.buildQueryParams(effectiveSettings, targetDate)
+        val cached = prayerTimesRepo.getCachedDay(params.cacheKey)
+        val needsFetch = forceRefresh || cached == null || !cached.isFromLiveSession
+        _scheduleDayState.value = PrayerScheduleDayState(
+            dayOffset = clampedOffset,
+            prayerTimes = resolvedTimes,
+            hijriDate = resolvedHijri,
+            isLoading = needsFetch,
+            statusNote = null
+        )
+        if (!needsFetch) return
+
+        scheduleDayJob = viewModelScope.launch {
+            val result = prayerTimesRepo.fetchTimings(
+                settings = effectiveSettings,
+                date = targetDate,
+                forceRefresh = forceRefresh
+            )
+            if (_scheduleDayState.value.dayOffset != clampedOffset) return@launch
+            val latestSettings = resolveEffectiveSettings(_uiState.value.settings, TimeZone.getDefault())
+            val latestSig = prayerSyncSignature(latestSettings, targetDate)
+            if (latestSig != params.cacheKey) return@launch
+
+            val (updatedTimes, updatedHijri) = resolvePrayerData(
+                latestSettings,
+                targetDate,
+                _uiState.value.altitudeMeters
+            )
+            if (result.isSuccess) {
+                _scheduleDayState.value = PrayerScheduleDayState(
+                    dayOffset = clampedOffset,
+                    prayerTimes = updatedTimes,
+                    hijriDate = updatedHijri,
+                    isLoading = false,
+                    statusNote = null
+                )
+                if (clampedOffset == 0 || clampedOffset == 1) {
+                    refreshTimeAndPrayerData(Date())
+                }
+            } else {
+                val hasCached = prayerTimesRepo.getCachedDay(params.cacheKey) != null
+                val note = getApplication<Application>().getString(
+                    if (hasCached) R.string.prayer_sync_offline_cached
+                    else R.string.prayer_sync_offline_fallback
+                )
+                _scheduleDayState.value = PrayerScheduleDayState(
+                    dayOffset = clampedOffset,
+                    prayerTimes = updatedTimes,
+                    hijriDate = updatedHijri,
+                    isLoading = false,
+                    statusNote = note
+                )
+            }
+        }
+    }
+
+    private fun refreshScheduleDayFromCache(dayOffset: Int) {
+        val deviceTz = TimeZone.getDefault()
+        val effectiveSettings = resolveEffectiveSettings(_uiState.value.settings, deviceTz)
+        val tz = TimeZone.getTimeZone(effectiveSettings.timezone.ifBlank { deviceTz.id })
+        val targetDate = Calendar.getInstance(tz).apply {
+            time = Date()
+            add(Calendar.DAY_OF_YEAR, dayOffset)
+        }.time
+        val (resolvedTimes, resolvedHijri) = resolvePrayerData(
+            effectiveSettings,
+            targetDate,
+            _uiState.value.altitudeMeters
+        )
+        _scheduleDayState.update { current ->
+            if (current.dayOffset != dayOffset) current
+            else current.copy(
+                prayerTimes = resolvedTimes,
+                hijriDate = resolvedHijri,
+                isLoading = false,
+                statusNote = null
+            )
+        }
+    }
+
+    fun refreshOnForeground() {
+        playbackManager.reattachActiveSessionIfRunning()
+        refreshTimeAndPrayerData()
+        refreshLocationIfPermitted()
+        syncPrayerTimes(force = false)
+        if (locationListener == null) {
+            registerLocationUpdatesIfPermitted()
+        }
+    }
+
+    fun applyGpsLocation(result: GeoLocationResult) {
+        val latest = _uiState.value.settings
+        val updated = latest.copy(
+            location = result.label,
+            latitude = result.latitude,
+            longitude = result.longitude,
+            hasCoordinates = true,
+            locationSource = LocationSource.AUTO_GPS,
+            timezone = TimeZone.getDefault().id
+        )
+        updateSettingsInternal(updated, altitudeOverride = result.altitudeMeters)
+    }
+
+    fun refreshLocationIfPermitted() {
+        val app = getApplication<Application>()
+        val current = _uiState.value.settings
+        if (current.locationSource != LocationSource.AUTO_GPS ||
+            !LocationHelper.hasLocationPermission(app)
+        ) {
+            return
+        }
+        LocationHelper.fetchDeviceLocation(app) { result ->
+            if (result != null && _uiState.value.settings.locationSource == LocationSource.AUTO_GPS) {
+                applyGpsLocation(result)
+            }
+        }
+    }
+
+    private fun registerLocationUpdatesIfPermitted() {
+        val app = getApplication<Application>()
+        if (_uiState.value.settings.locationSource != LocationSource.AUTO_GPS ||
+            !LocationHelper.hasLocationPermission(app)
+        ) {
+            return
+        }
+        locationListener = LocationHelper.registerLocationUpdates(app) { result ->
+            if (_uiState.value.settings.locationSource == LocationSource.AUTO_GPS) {
+                applyGpsLocation(result)
+            }
+        }
+    }
+
+    private fun registerSystemTimeReceiver(context: Context) {
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_DATE_CHANGED)
+            addAction(Intent.ACTION_LOCALE_CHANGED)
+        }
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                refreshTimeAndPrayerData()
+                if (intent?.action == Intent.ACTION_TIMEZONE_CHANGED) {
+                    refreshLocationIfPermitted()
+                    syncPrayerTimes(force = false)
+                } else if (intent?.action == Intent.ACTION_DATE_CHANGED) {
+                    syncPrayerTimes(force = false)
+                }
+            }
+        }
+        timeChangeReceiver = receiver
+        runCatching {
+            ContextCompat.registerReceiver(
+                context,
+                receiver,
+                filter,
+                ContextCompat.RECEIVER_EXPORTED
+            )
+        }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        val app = getApplication<Application>()
+        timeChangeReceiver?.let { receiver ->
+            runCatching { app.unregisterReceiver(receiver) }
+        }
+        timeChangeReceiver = null
+        LocationHelper.unregisterLocationUpdates(app, locationListener)
+        locationListener = null
+        playbackManager.release()
+    }
+
+    private fun formatGregorianDate(date: Date, timeZone: TimeZone): String {
+        return SimpleDateFormat("EEE, MMM d, yyyy", Locale.US)
+            .apply { this.timeZone = timeZone }
+            .format(date)
+    }
+
+    private fun formatClock(
+        date: Date,
+        timeZone: TimeZone,
+        use24Hour: Boolean
+    ): Triple<String, String, String> {
+        val hmPattern = if (use24Hour) "HH:mm" else "hh:mm"
+        val hm = SimpleDateFormat(hmPattern, Locale.US).apply { this.timeZone = timeZone }.format(date)
+        val sec = SimpleDateFormat("ss", Locale.US).apply { this.timeZone = timeZone }.format(date)
+        val period = if (use24Hour) "24H" else SimpleDateFormat("a", Locale.US).apply { this.timeZone = timeZone }.format(date)
+        return Triple(hm, sec, period)
+    }
+
+    fun updateSettings(newSettings: UserSettings) {
+        updateSettingsInternal(newSettings, altitudeOverride = null)
+    }
+
+    private fun updateSettingsInternal(newSettings: UserSettings, altitudeOverride: Double?) {
+        val app = getApplication<Application>()
+        val deviceTz = TimeZone.getDefault()
+        val resolvedEdition = TranslationCatalog.resolveSingle(newSettings.selectedTranslationKey)
+        val effectiveSettings = resolveEffectiveSettings(newSettings, deviceTz).copy(
+            selectedTranslationKey = resolvedEdition.key,
+            selectedTranslationKeys = setOf(resolvedEdition.key),
+            translationLanguage = TranslationCatalog.displayLabel(resolvedEdition)
+        )
+        repo.saveSettings(effectiveSettings)
+        playbackManager.setAutoPlayNextSurah(effectiveSettings.autoPlayNextSurah)
+        val now = Date()
+        val prevState = _uiState.value
+        val nextAltitude = when {
+            altitudeOverride != null -> altitudeOverride
+            effectiveSettings.locationSource == LocationSource.MANUAL -> 0.0
+            else -> prevState.altitudeMeters
+        }
+        val (prayerTimes, hijri) = resolvePrayerData(effectiveSettings, now, nextAltitude)
+        val next = computeNextPrayer(effectiveSettings, prayerTimes, now, nextAltitude)
+        val currentPrayer = PrayerCalculator.getCurrentPrayerName(prayerTimes, now)
+        val clockParts = formatClock(now, deviceTz, effectiveSettings.use24HourFormat)
+        val dateText = formatGregorianDate(now, deviceTz)
+        val prevSignature = prayerSyncSignature(prevState.settings, now)
+        val newSignature = prayerSyncSignature(effectiveSettings, now)
+        _uiState.update {
+            it.copy(
+                settings = effectiveSettings,
+                currentTimeText = clockParts.first,
+                currentSecondsText = clockParts.second,
+                currentPeriodText = clockParts.third,
+                gregorianDateText = dateText,
+                hijriDate = hijri,
+                prayerTimes = prayerTimes,
+                nextPrayer = next,
+                currentPrayerName = currentPrayer,
+                prayerSyncStatusNote = if (newSignature != prevSignature) null else it.prayerSyncStatusNote,
+                qiblaBearing = if (effectiveSettings.hasCoordinates) {
+                    PrayerCalculator.calculateQiblaDirection(effectiveSettings.latitude, effectiveSettings.longitude)
+                } else 0.0,
+                kaabaDistanceKm = if (effectiveSettings.hasCoordinates) {
+                    PrayerCalculator.calculateDistanceToKaaba(effectiveSettings.latitude, effectiveSettings.longitude)
+                } else 0,
+                altitudeMeters = nextAltitude
+            )
+        }
+        if (prevState.settings.selectedTranslationKey != effectiveSettings.selectedTranslationKey) {
+            playbackManager.setSelectedTranslationKey(effectiveSettings.selectedTranslationKey)
+            val active = recitationState.value
+            val activeSurah = active.currentSurahNumber
+            if (activeSurah != null) {
+                loadTranslationsForCurrentAyah(activeSurah, active.currentAyahInSurah)
+            } else {
+                _translationsState.value = AyahTranslationsState(
+                    selectedKey = effectiveSettings.selectedTranslationKey
+                )
+            }
+        }
+        if (newSignature != prevSignature) {
+            syncPrayerTimes(force = false)
+        }
+        if (prevState.settings.use24HourFormat != effectiveSettings.use24HourFormat ||
+            newSignature != prevSignature
+        ) {
+            refreshScheduleDayFromCache(_scheduleDayState.value.dayOffset)
+        }
+        if (effectiveSettings.locationSource == LocationSource.MANUAL) {
+            LocationHelper.unregisterLocationUpdates(app, locationListener)
+            locationListener = null
+        } else if (locationListener == null) {
+            registerLocationUpdatesIfPermitted()
+        }
+    }
+
+    fun completeOnboarding() {
+        updateSettings(_uiState.value.settings.copy(onboardingCompleted = true))
+        refreshLocationIfPermitted()
+    }
+
+    fun replayOnboarding() {
+        updateSettings(_uiState.value.settings.copy(onboardingCompleted = false))
+    }
+
+    fun resetLocalData() {
+        prayerSyncJob?.cancel()
+        scheduleDayJob?.cancel()
+        lastSyncedSignature = null
+        repo.clearAllData()
+        prayerTimesRepo.clearCache()
+        val deviceTz = TimeZone.getDefault()
+        val freshSettings = UserSettings(onboardingCompleted = true, timezone = deviceTz.id)
+        repo.saveSettings(freshSettings)
+        val now = Date()
+        val prayerTimes = PrayerCalculator.getPrayerTimes(freshSettings, now, 0.0)
+        val next = computeNextPrayer(freshSettings, prayerTimes, now, 0.0)
+        val currentPrayer = PrayerCalculator.getCurrentPrayerName(prayerTimes, now)
+        val hijri = PrayerCalculator.gregorianToHijri(now, timeZone = deviceTz)
+        val clockParts = formatClock(now, deviceTz, freshSettings.use24HourFormat)
+        _uiState.value = AyahZenUiState(
+            settings = freshSettings,
+            currentTimeText = clockParts.first,
+            currentSecondsText = clockParts.second,
+            currentPeriodText = clockParts.third,
+            gregorianDateText = formatGregorianDate(now, deviceTz),
+            hijriDate = hijri,
+            prayerTimes = prayerTimes,
+            nextPrayer = next,
+            currentPrayerName = currentPrayer,
+            prayerChecked = repo.loadPrayerTrackerForToday(),
+            streakDays = 1,
+            tasbeehCount = 0,
+            tasbeehTarget = 33,
+            tasbeehPhraseIndex = 0,
+            tasbeehLifetime = 0,
+            bookmarkedAyahKeys = emptySet(),
+            qiblaBearing = 0.0,
+            kaabaDistanceKm = 0,
+            altitudeMeters = 0.0
+        )
+        _scheduleDayState.value = PrayerScheduleDayState(
+            dayOffset = 0,
+            prayerTimes = prayerTimes,
+            hijriDate = hijri
+        )
+        playbackManager.setAutoPlayNextSurah(freshSettings.autoPlayNextSurah)
+        playbackManager.setSelectedTranslationKey(freshSettings.selectedTranslationKey)
+        val active = recitationState.value
+        if (active.currentSurahNumber != null) {
+            loadTranslationsForCurrentAyah(active.currentSurahNumber, active.currentAyahInSurah)
+        } else {
+            _translationsState.value = AyahTranslationsState(
+                selectedKey = freshSettings.selectedTranslationKey
+            )
+        }
+    }
+
+    fun togglePrayerChecked(prayer: String) {
+        _uiState.update { state ->
+            val updated = state.prayerChecked.toMutableMap().apply {
+                put(prayer, !(this[prayer] ?: false))
+            }
+            val newStreak = if (updated.values.all { it } && !state.prayerChecked.values.all { it }) {
+                state.streakDays + 1
+            } else {
+                state.streakDays
+            }
+            repo.savePrayerTracker(updated, newStreak)
+            state.copy(prayerChecked = updated, streakDays = newStreak)
+        }
+    }
+
+    fun incrementTasbeeh() {
+        _uiState.update { state ->
+            val nextCount = state.tasbeehCount + 1
+            val nextLifetime = state.tasbeehLifetime + 1
+            repo.saveTasbeeh(nextCount, state.tasbeehTarget, state.tasbeehPhraseIndex, nextLifetime)
+            state.copy(tasbeehCount = nextCount, tasbeehLifetime = nextLifetime)
+        }
+    }
+
+    fun resetTasbeeh() {
+        _uiState.update { state ->
+            repo.saveTasbeeh(0, state.tasbeehTarget, state.tasbeehPhraseIndex, state.tasbeehLifetime)
+            state.copy(tasbeehCount = 0)
+        }
+    }
+
+    fun setTasbeehTarget(target: Int) {
+        _uiState.update { state ->
+            repo.saveTasbeeh(state.tasbeehCount, target, state.tasbeehPhraseIndex, state.tasbeehLifetime)
+            state.copy(tasbeehTarget = target)
+        }
+    }
+
+    fun setTasbeehPhrase(index: Int) {
+        _uiState.update { state ->
+            repo.saveTasbeeh(0, state.tasbeehTarget, index, state.tasbeehLifetime)
+            state.copy(tasbeehCount = 0, tasbeehPhraseIndex = index)
+        }
+    }
+
+    fun toggleAyahBookmark(surahNumber: Int, ayahNumberInSurah: Int) {
+        val key = "$surahNumber:$ayahNumberInSurah"
+        _uiState.update { state ->
+            val updated = state.bookmarkedAyahKeys.toMutableSet().apply {
+                if (contains(key)) remove(key) else add(key)
+            }
+            repo.saveBookmarks(updated)
+            state.copy(bookmarkedAyahKeys = updated)
+        }
+    }
+
+    private fun checkBackgroundPrayerAlert(
+        now: Date,
+        settings: UserSettings,
+        prayerTimes: PrayerTimeData
+    ) {
+        if (!settings.prayerAlertsEnabled) return
+        val context = getApplication<Application>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+
+        val tz = TimeZone.getTimeZone(prayerTimes.timezone)
+        val cal = Calendar.getInstance(tz).apply { time = now }
+        val nowMinuteOfDay = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+        val dayKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = tz }.format(now)
+
+        val prayers = listOf(
+            "Fajr" to prayerTimes.fajr,
+            "Dhuhr" to prayerTimes.dhuhr,
+            "Asr" to prayerTimes.asr,
+            "Maghrib" to prayerTimes.maghrib,
+            "Isha" to prayerTimes.isha
+        )
+
+        for ((name, timeStr) in prayers) {
+            val targetSeconds = PrayerCalculator.parseTimeToSeconds(timeStr) ?: continue
+            val alertMinuteOfDay = ((targetSeconds / 60 - settings.reminderLeadMinutes) % 1440 + 1440) % 1440
+            if (nowMinuteOfDay == alertMinuteOfDay) {
+                val key = "$dayKey:$name:$alertMinuteOfDay"
+                if (lastNotifiedKey != key) {
+                    lastNotifiedKey = key
+                    val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+                    val builder = NotificationCompat.Builder(context, "ayahzen_prayer_alerts")
+                        .setSmallIcon(R.mipmap.ic_launcher)
+                        .setContentTitle("AyahZen • $name")
+                        .setContentText("$name at $timeStr (${settings.location})")
+                        .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                        .setAutoCancel(true)
+                    if (settings.adhanAlertStyle == "Silent") {
+                        builder.setSilent(true)
+                    }
+                    manager?.notify(1001 + name.hashCode(), builder.build())
+                }
+                break
+            }
+        }
+    }
+
+    private fun ensureNotificationChannel(context: Context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            val channel = NotificationChannel(
+                "ayahzen_prayer_alerts",
+                context.getString(R.string.notification_channel_prayer_name),
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = context.getString(R.string.notification_channel_prayer_desc)
+            }
+            manager?.createNotificationChannel(channel)
+        }
+    }
+}

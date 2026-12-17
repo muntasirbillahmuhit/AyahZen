@@ -1,0 +1,32 @@
+{
+  "id": "/",
+  "scope": "/",
+  "name": "AyahPulse",
+  "short_name": "AyahPulse",
+  "description": "Islamic Companion PWA with accurate prayer times, Al-Quran, Qibla compass, Hadith, Duas, and daily prayer tracker.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#EAF5EE",
+  "theme_color": "#0f5e3f",
+  "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

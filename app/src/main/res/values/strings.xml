@@ -1,0 +1,32 @@
+<resources>
+    <string name="app_name">AyahZen</string>
+    <string name="app_tagline">Find Peace. Live Islam.</string>
+    <string name="notification_channel_prayer_name">AyahZen Prayer Alerts</string>
+    <string name="notification_channel_prayer_desc">Minimalist daily prayer time and spiritual reminders from AyahZen.</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_quran">Quran</string>
+    <string name="nav_qibla">Qibla</string>
+    <string name="nav_tools">Tools</string>
+    <string name="nav_settings">Settings</string>
+    <string name="notification_channel_recitation_name">Quran Recitation</string>
+    <string name="notification_channel_recitation_desc">Background Quran audio playback and lock screen media controls.</string>
+    <string name="prayer_refresh_desc">Refresh prayer times</string>
+    <string name="prayer_source_api_live">ALADHAN API</string>
+    <string name="prayer_source_api_cached">CACHED API</string>
+    <string name="prayer_source_local">LOCAL CALC</string>
+    <string name="prayer_source_syncing">SYNCING API</string>
+    <string name="prayer_sync_offline_fallback">Offline — showing local calculation</string>
+    <string name="prayer_sync_offline_cached">Offline — showing saved API times</string>
+    <string name="prayer_schedule_title">Daily Prayer Schedule</string>
+    <string name="prayer_schedule_prev_day">Previous day</string>
+    <string name="prayer_schedule_next_day">Next day</string>
+    <string name="prayer_schedule_today">TODAY</string>
+    <string name="prayer_schedule_tomorrow">TOMORROW</string>
+    <string name="prayer_schedule_yesterday">YESTERDAY</string>
+    <string name="prayer_schedule_jump_today">Tap for today</string>
+    <string name="prayer_schedule_location_action">Location &amp; Method</string>
+    <string name="prayer_schedule_open_tracker">Open Tracker</string>
+    <string name="prayer_schedule_estimated_hint">Estimated from timezone — set location for exact times.</string>
+    <string name="prayer_now_label">NOW</string>
+    <string name="prayer_next_label">NEXT</string>
+</resources>
