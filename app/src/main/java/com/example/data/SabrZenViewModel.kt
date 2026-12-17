@@ -38,7 +38,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
-data class AyahZenUiState(
+data class SabrZenUiState(
     val settings: UserSettings = UserSettings(),
     val currentTimeText: String = "00:00",
     val currentSecondsText: String = "00",
@@ -71,7 +71,7 @@ data class AyahZenUiState(
     val prayerProgressFraction: Float get() = completedPrayersCount / 5f
 }
 
-class AyahZenViewModel(application: Application) : AndroidViewModel(application) {
+class SabrZenViewModel(application: Application) : AndroidViewModel(application) {
     private data class PrayerDayCacheKey(
         val dateKey: String,
         val settings: UserSettings,
@@ -89,7 +89,7 @@ class AyahZenViewModel(application: Application) : AndroidViewModel(application)
     private var cachedTomorrowEntry: Pair<PrayerDayCacheKey, String>? = null
     private var lastStreakDate: String = repo.loadStreakDate()
     private val _uiState = MutableStateFlow(createInitialState())
-    val uiState: StateFlow<AyahZenUiState> = _uiState.asStateFlow()
+    val uiState: StateFlow<SabrZenUiState> = _uiState.asStateFlow()
 
     private val _scheduleDayState = MutableStateFlow(
         PrayerScheduleDayState(
@@ -599,7 +599,7 @@ class AyahZenViewModel(application: Application) : AndroidViewModel(application)
         return PrayerCalculator.getNextPrayer(prayerTimes, now, tomorrowFajr)
     }
 
-    private fun createInitialState(): AyahZenUiState {
+    private fun createInitialState(): SabrZenUiState {
         val deviceTz = TimeZone.getDefault()
         val settings = resolveEffectiveSettings(repo.loadSettings(), deviceTz)
         val now = Date()
@@ -609,7 +609,7 @@ class AyahZenViewModel(application: Application) : AndroidViewModel(application)
         val clockParts = formatClock(now, deviceTz, settings.use24HourFormat)
         val dateText = formatGregorianDate(now, deviceTz)
 
-        return AyahZenUiState(
+        return SabrZenUiState(
             settings = settings,
             currentTimeText = clockParts.first,
             currentSecondsText = clockParts.second,
@@ -1170,9 +1170,9 @@ class AyahZenViewModel(application: Application) : AndroidViewModel(application)
                 if (lastNotifiedKey != key) {
                     lastNotifiedKey = key
                     val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-                    val builder = NotificationCompat.Builder(context, "ayahzen_prayer_alerts")
+                    val builder = NotificationCompat.Builder(context, "sabrzen_prayer_alerts")
                         .setSmallIcon(R.mipmap.ic_launcher)
-                        .setContentTitle("AyahZen • $name")
+                        .setContentTitle("SabrZen • $name")
                         .setContentText("$name at $timeStr (${settings.location})")
                         .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                         .setAutoCancel(true)
@@ -1189,7 +1189,7 @@ class AyahZenViewModel(application: Application) : AndroidViewModel(application)
     private fun ensureNotificationChannel(context: Context) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
         val channel = NotificationChannel(
-            "ayahzen_prayer_alerts",
+            "sabrzen_prayer_alerts",
             context.getString(R.string.notification_channel_prayer_name),
             NotificationManager.IMPORTANCE_DEFAULT
         ).apply {

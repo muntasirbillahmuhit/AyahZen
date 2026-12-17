@@ -23,11 +23,11 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
-import com.example.ui.designsystem.AyahZenButton
-import com.example.ui.designsystem.AyahZenButtonStyle
 import com.example.ui.designsystem.DotMatrixDivider
-import com.example.ui.theme.AyahZenColors
-import com.example.ui.theme.AyahZenTypography
+import com.example.ui.designsystem.SabrZenButton
+import com.example.ui.designsystem.SabrZenButtonStyle
+import com.example.ui.theme.SabrZenColors
+import com.example.ui.theme.SabrZenTypography
 import kotlinx.coroutines.launch
 
 private data class OnboardingPage(
@@ -76,7 +76,7 @@ fun OnboardingScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(AyahZenColors.PureBlack)
+            .background(SabrZenColors.PureBlack)
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(24.dp)
             .testTag("onboarding_screen"),
@@ -95,12 +95,12 @@ fun OnboardingScreen(
                     modifier = Modifier
                         .size(8.dp)
                         .clip(CircleShape)
-                        .background(AyahZenColors.SignalRed)
+                        .background(SabrZenColors.SignalRed)
                 )
                 Text(
-                    text = "AYAHZEN",
-                    style = AyahZenTypography.dotLabel,
-                    color = AyahZenColors.OffWhite
+                    text = "SABRZEN",
+                    style = SabrZenTypography.dotLabel,
+                    color = SabrZenColors.OffWhite
                 )
             }
             Box(
@@ -115,7 +115,7 @@ fun OnboardingScreen(
                 Text(
                     text = "SKIP",
                     style = MaterialTheme.typography.labelLarge,
-                    color = AyahZenColors.ConcreteGray
+                    color = SabrZenColors.ConcreteGray
                 )
             }
         }
@@ -138,8 +138,8 @@ fun OnboardingScreen(
                         .fillMaxWidth()
                         .height(260.dp)
                         .clip(RoundedCornerShape(20.dp))
-                        .background(AyahZenColors.PureBlack)
-                        .border(1.dp, AyahZenColors.SubtleDarkBorder, RoundedCornerShape(20.dp)),
+                        .background(SabrZenColors.PureBlack)
+                        .border(1.dp, SabrZenColors.SubtleDarkBorder, RoundedCornerShape(20.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     if (page.isCircularImage) {
@@ -168,24 +168,24 @@ fun OnboardingScreen(
                     ) {
                         Text(
                             text = page.indexLabel,
-                            style = AyahZenTypography.monoTabular,
-                            color = AyahZenColors.SignalRed
+                            style = SabrZenTypography.monoTabular,
+                            color = SabrZenColors.SignalRed
                         )
                         Text(
                             text = "// ${page.tag}",
-                            style = AyahZenTypography.dotLabel,
-                            color = AyahZenColors.ConcreteGray
+                            style = SabrZenTypography.dotLabel,
+                            color = SabrZenColors.ConcreteGray
                         )
                     }
                     Text(
                         text = page.title,
                         style = MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.Bold),
-                        color = AyahZenColors.OffWhite
+                        color = SabrZenColors.OffWhite
                     )
                     Text(
                         text = page.description,
                         style = MaterialTheme.typography.bodyLarge,
-                        color = AyahZenColors.ConcreteGray
+                        color = SabrZenColors.ConcreteGray
                     )
                 }
             }
@@ -207,16 +207,16 @@ fun OnboardingScreen(
                                 .height(8.dp)
                                 .clip(CircleShape)
                                 .background(
-                                    if (active) AyahZenColors.SignalRed
-                                    else AyahZenColors.StrongDarkBorder
+                                    if (active) SabrZenColors.SignalRed
+                                    else SabrZenColors.StrongDarkBorder
                                 )
                         )
                     }
                 }
 
                 val isLast = pagerState.currentPage == pages.lastIndex
-                AyahZenButton(
-                    text = if (isLast) "Enter AyahZen" else "Continue",
+                SabrZenButton(
+                    text = if (isLast) "Enter SabrZen" else "Continue",
                     onClick = {
                         if (isLast) {
                             onComplete()
@@ -226,7 +226,7 @@ fun OnboardingScreen(
                             }
                         }
                     },
-                    style = if (isLast) AyahZenButtonStyle.ACCENT_RED else AyahZenButtonStyle.PRIMARY,
+                    style = if (isLast) SabrZenButtonStyle.ACCENT_RED else SabrZenButtonStyle.PRIMARY,
                     testTag = "onboarding_next_button"
                 )
             }

@@ -102,7 +102,7 @@ class TafsirRepository {
         NetworkClient.okHttpClient.newBuilder()
             .addInterceptor { chain ->
                 val request = chain.request().newBuilder()
-                    .header("User-Agent", "AyahZen-Android/1.0 (Linux; Android)")
+                    .header("User-Agent", "SabrZen-Android/1.0 (Linux; Android)")
                     .header("Accept", "application/json")
                     .build()
                 chain.proceed(request)

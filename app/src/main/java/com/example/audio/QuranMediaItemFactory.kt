@@ -99,7 +99,7 @@ internal object QuranMediaItemFactory {
     private fun buildArtworkUri(context: Context): Uri? {
         return runCatching {
             val res = context.resources
-            val resId = R.drawable.ic_ayahzen_logo_clean
+            val resId = R.drawable.ic_sabrzen_logo_clean
             Uri.Builder()
                 .scheme(ContentResolver.SCHEME_ANDROID_RESOURCE)
                 .authority(context.packageName)

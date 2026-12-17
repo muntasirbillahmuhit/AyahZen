@@ -7,8 +7,28 @@ import java.util.TimeZone
 
 class PreferencesRepository(context: Context) {
     private val appContext = context.applicationContext ?: context
-    private val prefs: SharedPreferences =
-        appContext.getSharedPreferences("ayahzen_prefs", Context.MODE_PRIVATE)
+    private val prefs: SharedPreferences = run {
+        val current = appContext.getSharedPreferences("sabrzen_prefs", Context.MODE_PRIVATE)
+        val legacy = appContext.getSharedPreferences("ayahzen_prefs", Context.MODE_PRIVATE)
+        if (current.all.isEmpty() && legacy.all.isNotEmpty()) {
+            val editor = current.edit()
+            legacy.all.forEach { (key, value) ->
+                when (value) {
+                    is Boolean -> editor.putBoolean(key, value)
+                    is Float -> editor.putFloat(key, value)
+                    is Int -> editor.putInt(key, value)
+                    is Long -> editor.putLong(key, value)
+                    is String -> editor.putString(key, value)
+                    is Set<*> -> {
+                        @Suppress("UNCHECKED_CAST")
+                        editor.putStringSet(key, value as Set<String>)
+                    }
+                }
+            }
+            editor.apply()
+        }
+        current
+    }
 
     private inline fun <reified T : Enum<T>> readEnum(key: String, default: T): T {
         val raw = prefs.getString(key, null) ?: return default

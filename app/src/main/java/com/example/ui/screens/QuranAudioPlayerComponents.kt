@@ -32,9 +32,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.*
-import com.example.ui.designsystem.AyahZenIcons
-import com.example.ui.theme.AyahZenThemeTokens
-import com.example.ui.theme.AyahZenTypography
+import com.example.ui.designsystem.SabrZenIcons
+import com.example.ui.theme.SabrZenThemeTokens
+import com.example.ui.theme.SabrZenTypography
 import java.util.Locale
 
 @Composable
@@ -47,7 +47,7 @@ fun QuranMiniPlayer(
     onExpand: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val tokens = AyahZenThemeTokens.colors
+    val tokens = SabrZenThemeTokens.colors
     val progress = recitationState.continuousSurahProgressFraction.coerceIn(0f, 1f)
     val surahNum = recitationState.currentSurahNumber ?: 1
 
@@ -115,7 +115,7 @@ fun QuranMiniPlayer(
                             )
                             Text(
                                 text = "$surahNum:${recitationState.currentAyahInSurah}",
-                                style = AyahZenTypography.monoTabular.copy(fontSize = 11.sp),
+                                style = SabrZenTypography.monoTabular.copy(fontSize = 11.sp),
                                 color = tokens.textMuted,
                                 maxLines = 1
                             )
@@ -140,7 +140,7 @@ fun QuranMiniPlayer(
                             modifier = Modifier.testTag("mini_player_prev_button")
                         ) {
                             Icon(
-                                imageVector = AyahZenIcons.SkipPrevious,
+                                imageVector = SabrZenIcons.SkipPrevious,
                                 contentDescription = stringResource(R.string.recitation_action_previous),
                                 tint = MaterialTheme.colorScheme.onBackground,
                                 modifier = Modifier.size(20.dp)
@@ -164,7 +164,7 @@ fun QuranMiniPlayer(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = if (recitationState.isPlaying) AyahZenIcons.Pause else AyahZenIcons.Play,
+                                imageVector = if (recitationState.isPlaying) SabrZenIcons.Pause else SabrZenIcons.Play,
                                 contentDescription = stringResource(
                                     if (recitationState.isPlaying) {
                                         R.string.recitation_action_pause
@@ -183,7 +183,7 @@ fun QuranMiniPlayer(
                         modifier = Modifier.testTag("mini_player_next_button")
                     ) {
                         Icon(
-                            imageVector = AyahZenIcons.SkipNext,
+                            imageVector = SabrZenIcons.SkipNext,
                             contentDescription = stringResource(R.string.recitation_action_next),
                             tint = MaterialTheme.colorScheme.onBackground,
                             modifier = Modifier.size(20.dp)
@@ -195,7 +195,7 @@ fun QuranMiniPlayer(
                         modifier = Modifier.testTag("mini_player_close_button")
                     ) {
                         Icon(
-                            imageVector = AyahZenIcons.Close,
+                            imageVector = SabrZenIcons.Close,
                             contentDescription = stringResource(R.string.recitation_action_close),
                             tint = tokens.textMuted,
                             modifier = Modifier.size(18.dp)
@@ -240,7 +240,7 @@ fun QuranFullPlayerOverlay(
     ) {
         BackHandler(onBack = onDismiss)
 
-        val tokens = AyahZenThemeTokens.colors
+        val tokens = SabrZenThemeTokens.colors
         var showReciterDialog by remember { mutableStateOf(false) }
         var showSurahPicker by remember { mutableStateOf(false) }
         var showAyahPicker by remember { mutableStateOf(false) }
@@ -300,7 +300,7 @@ fun QuranFullPlayerOverlay(
                             modifier = Modifier.testTag("full_player_collapse_button")
                         ) {
                             Icon(
-                                imageVector = AyahZenIcons.ChevronDown,
+                                imageVector = SabrZenIcons.ChevronDown,
                                 contentDescription = "Minimize player",
                                 tint = MaterialTheme.colorScheme.onBackground,
                                 modifier = Modifier.size(24.dp)
@@ -331,7 +331,7 @@ fun QuranFullPlayerOverlay(
                                     modifier = Modifier.weight(1f, fill = false)
                                 )
                                 Icon(
-                                    imageVector = AyahZenIcons.ChevronDown,
+                                    imageVector = SabrZenIcons.ChevronDown,
                                     contentDescription = "Choose Surah",
                                     tint = tokens.textMuted,
                                     modifier = Modifier.size(16.dp)
@@ -356,7 +356,7 @@ fun QuranFullPlayerOverlay(
                             modifier = Modifier.testTag("player_reciter_button")
                         ) {
                             Icon(
-                                imageVector = AyahZenIcons.Reciter,
+                                imageVector = SabrZenIcons.Reciter,
                                 contentDescription = "Select Reciter",
                                 tint = MaterialTheme.colorScheme.onBackground,
                                 modifier = Modifier.size(21.dp)
@@ -414,11 +414,11 @@ fun QuranFullPlayerOverlay(
                                         ) {
                                             Text(
                                                 text = "AYAH $targetSurah:$targetAyah",
-                                                style = AyahZenTypography.dotLabel,
+                                                style = SabrZenTypography.dotLabel,
                                                 color = tokens.signalRed
                                             )
                                             Icon(
-                                                imageVector = AyahZenIcons.ChevronDown,
+                                                imageVector = SabrZenIcons.ChevronDown,
                                                 contentDescription = "Choose Ayah",
                                                 tint = tokens.signalRed,
                                                 modifier = Modifier.size(15.dp)
@@ -426,7 +426,7 @@ fun QuranFullPlayerOverlay(
                                         }
                                         Text(
                                             text = if (recitationState.isBuffering) "LOADING" else "$targetAyah / $targetTotal",
-                                            style = AyahZenTypography.monoTabular.copy(fontSize = 11.sp),
+                                            style = SabrZenTypography.monoTabular.copy(fontSize = 11.sp),
                                             color = if (recitationState.isBuffering) tokens.signalRed else tokens.textMuted
                                         )
                                     }
@@ -491,7 +491,7 @@ fun QuranFullPlayerOverlay(
                                 ) {
                                     Text(
                                         text = "TRANSLATION",
-                                        style = AyahZenTypography.dotLabel,
+                                        style = SabrZenTypography.dotLabel,
                                         color = tokens.textMuted
                                     )
                                     if (isEditionLoading) {
@@ -586,7 +586,7 @@ fun QuranFullPlayerOverlay(
                         ) {
                             Text(
                                 text = formatAudioMillis(displayedPositionMs),
-                                style = AyahZenTypography.monoTabular.copy(fontSize = 11.sp),
+                                style = SabrZenTypography.monoTabular.copy(fontSize = 11.sp),
                                 color = tokens.textMuted
                             )
                             Box(
@@ -622,7 +622,7 @@ fun QuranFullPlayerOverlay(
                             }
                             Text(
                                 text = formatAudioMillis(recitationState.durationMs),
-                                style = AyahZenTypography.monoTabular.copy(fontSize = 11.sp),
+                                style = SabrZenTypography.monoTabular.copy(fontSize = 11.sp),
                                 color = tokens.textMuted
                             )
                         }
@@ -644,9 +644,9 @@ fun QuranFullPlayerOverlay(
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Icon(
                                         imageVector = if (recitationState.repeatMode == RecitationRepeatMode.REPEAT_AYAH) {
-                                            AyahZenIcons.RepeatOne
+                                            SabrZenIcons.RepeatOne
                                         } else {
-                                            AyahZenIcons.Repeat
+                                            SabrZenIcons.Repeat
                                         },
                                         contentDescription = repeatDesc,
                                         tint = if (recitationState.repeatMode != RecitationRepeatMode.OFF) {
@@ -673,7 +673,7 @@ fun QuranFullPlayerOverlay(
                                 modifier = Modifier.testTag("player_prev_button")
                             ) {
                                 Icon(
-                                    imageVector = AyahZenIcons.SkipPrevious,
+                                    imageVector = SabrZenIcons.SkipPrevious,
                                     contentDescription = "Previous Ayah",
                                     tint = MaterialTheme.colorScheme.onBackground,
                                     modifier = Modifier.size(30.dp)
@@ -697,7 +697,7 @@ fun QuranFullPlayerOverlay(
                                     )
                                 } else {
                                     Icon(
-                                        imageVector = if (recitationState.isPlaying) AyahZenIcons.Pause else AyahZenIcons.Play,
+                                        imageVector = if (recitationState.isPlaying) SabrZenIcons.Pause else SabrZenIcons.Play,
                                         contentDescription = if (recitationState.isPlaying) "Pause" else "Play",
                                         tint = MaterialTheme.colorScheme.onSecondary,
                                         modifier = Modifier.size(30.dp)
@@ -710,7 +710,7 @@ fun QuranFullPlayerOverlay(
                                 modifier = Modifier.testTag("player_next_button")
                             ) {
                                 Icon(
-                                    imageVector = AyahZenIcons.SkipNext,
+                                    imageVector = SabrZenIcons.SkipNext,
                                     contentDescription = "Next Ayah",
                                     tint = MaterialTheme.colorScheme.onBackground,
                                     modifier = Modifier.size(30.dp)
@@ -751,7 +751,7 @@ fun QuranFullPlayerOverlay(
                                 horizontalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 Icon(
-                                    imageVector = AyahZenIcons.ChevronLeft,
+                                    imageVector = SabrZenIcons.ChevronLeft,
                                     contentDescription = "Previous Surah",
                                     tint = if (hasPrevSurah) tokens.textMuted else tokens.textMuted.copy(alpha = 0.35f),
                                     modifier = Modifier.size(16.dp)
@@ -765,7 +765,7 @@ fun QuranFullPlayerOverlay(
 
                             Text(
                                 text = "SURAH $currentSurahNum / $totalSurahs",
-                                style = AyahZenTypography.monoTabular.copy(fontSize = 10.sp),
+                                style = SabrZenTypography.monoTabular.copy(fontSize = 10.sp),
                                 color = tokens.textMuted
                             )
 
@@ -789,7 +789,7 @@ fun QuranFullPlayerOverlay(
                                     color = if (hasNextSurah) MaterialTheme.colorScheme.onSurface else tokens.textMuted.copy(alpha = 0.35f)
                                 )
                                 Icon(
-                                    imageVector = AyahZenIcons.ChevronRight,
+                                    imageVector = SabrZenIcons.ChevronRight,
                                     contentDescription = "Next Surah",
                                     tint = if (hasNextSurah) tokens.textMuted else tokens.textMuted.copy(alpha = 0.35f),
                                     modifier = Modifier.size(16.dp)
@@ -877,7 +877,7 @@ private fun PlayerTranslationRow(
     showLanguage: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val tokens = AyahZenThemeTokens.colors
+    val tokens = SabrZenThemeTokens.colors
     val header = if (showLanguage) "${edition.author} · ${edition.languageName}" else edition.author
 
     Column(
@@ -932,7 +932,7 @@ internal fun TranslationEditionCard(
     isLoading: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val tokens = AyahZenThemeTokens.colors
+    val tokens = SabrZenThemeTokens.colors
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
@@ -942,7 +942,7 @@ internal fun TranslationEditionCard(
         Column(modifier = Modifier.padding(12.dp)) {
             Text(
                 text = "${edition.author} · ${edition.languageName.uppercase(Locale.US)}",
-                style = AyahZenTypography.dotLabel,
+                style = SabrZenTypography.dotLabel,
                 color = if (edition.language == "bn") tokens.signalRed else tokens.textMuted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -997,7 +997,7 @@ fun SurahDownloadIconControl(
     testTag: String,
     showLabel: Boolean = true
 ) {
-    val tokens = AyahZenThemeTokens.colors
+    val tokens = SabrZenThemeTokens.colors
     val status = downloadState?.status ?: SurahDownloadStatus.NOT_DOWNLOADED
     val onClick = when (status) {
         SurahDownloadStatus.DOWNLOADING -> onCancel
@@ -1023,7 +1023,7 @@ fun SurahDownloadIconControl(
                         strokeWidth = 2.dp
                     )
                     Icon(
-                        imageVector = AyahZenIcons.Close,
+                        imageVector = SabrZenIcons.Close,
                         contentDescription = "Cancel download",
                         tint = tokens.signalRed,
                         modifier = Modifier.size(12.dp)
@@ -1032,7 +1032,7 @@ fun SurahDownloadIconControl(
             }
             SurahDownloadStatus.DOWNLOADED -> {
                 Icon(
-                    imageVector = AyahZenIcons.DownloadDone,
+                    imageVector = SabrZenIcons.DownloadDone,
                     contentDescription = "Offline ready (tap to remove)",
                     tint = tokens.signalRed,
                     modifier = Modifier.size(22.dp)
@@ -1040,7 +1040,7 @@ fun SurahDownloadIconControl(
             }
             SurahDownloadStatus.NOT_DOWNLOADED, SurahDownloadStatus.ERROR -> {
                 Icon(
-                    imageVector = AyahZenIcons.Download,
+                    imageVector = SabrZenIcons.Download,
                     contentDescription = "Download Surah for offline listening",
                     tint = if (status == SurahDownloadStatus.ERROR) tokens.signalRed else tokens.textMuted,
                     modifier = Modifier.size(22.dp)
@@ -1073,7 +1073,7 @@ fun SurahDownloadIconControl(
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = label,
-            style = AyahZenTypography.dotLabel.copy(fontSize = 9.sp),
+            style = SabrZenTypography.dotLabel.copy(fontSize = 9.sp),
             color = if (status == SurahDownloadStatus.NOT_DOWNLOADED) tokens.textMuted else tokens.signalRed
         )
     }

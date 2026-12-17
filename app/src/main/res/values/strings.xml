@@ -1,8 +1,8 @@
 <resources>
-    <string name="app_name">AyahZen</string>
+    <string name="app_name">SabrZen</string>
     <string name="app_tagline">Find Peace. Live Islam.</string>
-    <string name="notification_channel_prayer_name">AyahZen Prayer Alerts</string>
-    <string name="notification_channel_prayer_desc">Minimalist daily prayer time and spiritual reminders from AyahZen.</string>
+    <string name="notification_channel_prayer_name">SabrZen Prayer Alerts</string>
+    <string name="notification_channel_prayer_desc">Minimalist daily prayer time and spiritual reminders from SabrZen.</string>
     <string name="nav_home">Home</string>
     <string name="nav_quran">Quran</string>
     <string name="nav_qibla">Qibla</string>

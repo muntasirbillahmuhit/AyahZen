@@ -1,5 +1,5 @@
 {
-  "name": "AyahZen",
+  "name": "SabrZen",
   "description": "Minimalist Nothing OS-inspired Islamic companion app — Find Peace. Live Islam.",
   "requestFramePermissions": ["geolocation"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

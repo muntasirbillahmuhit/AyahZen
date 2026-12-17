@@ -1,6 +1,6 @@
-# AyahZen
+# SabrZen
 
-AyahZen is an Android Islamic companion application built with Kotlin, Jetpack Compose, and Material 3.
+SabrZen is an Android Islamic companion application built with Kotlin, Jetpack Compose, and Material 3.
 
 ## Features
 - **Al-Quran**: Read all 114 Surahs with Arabic text, transliteration, selectable translations, Tafsir, and bookmarks.

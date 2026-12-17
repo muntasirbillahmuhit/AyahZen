@@ -25,15 +25,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
-import com.example.data.AyahZenUiState
+import com.example.data.SabrZenUiState
 import com.example.data.DateFormatOption
 import com.example.data.IslamicData
 import com.example.data.PrayerCalculator
 import com.example.data.PrayerScheduleDayState
 import com.example.data.PrayerTimeSource
 import com.example.ui.designsystem.*
-import com.example.ui.theme.AyahZenThemeTokens
-import com.example.ui.theme.AyahZenTypography
+import com.example.ui.theme.SabrZenThemeTokens
+import com.example.ui.theme.SabrZenTypography
 import java.util.Calendar
 import kotlin.math.roundToInt
 
@@ -47,7 +47,7 @@ private val PRAYER_ARABIC_NAMES = mapOf(
 
 @Composable
 fun HomeScreen(
-    uiState: AyahZenUiState,
+    uiState: SabrZenUiState,
     onNavigateTab: (String) -> Unit,
     onTogglePrayer: (String) -> Unit,
     onToggleTheme: () -> Unit,
@@ -58,7 +58,7 @@ fun HomeScreen(
     onRefreshScheduleDay: (Int) -> Unit = {},
     surahCount: Int = IslamicData.sampleSurahs.size
 ) {
-    val tokens = AyahZenThemeTokens.colors
+    val tokens = SabrZenThemeTokens.colors
     var showFullScheduleDialog by remember { mutableStateOf(false) }
 
     val dayOfYear = remember(uiState.gregorianDateText) {
@@ -92,15 +92,15 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    AyahZenLogoMark(modifier = Modifier.size(28.dp), strokeWidthDp = 1.8f)
+                    SabrZenLogoMark(modifier = Modifier.size(28.dp), strokeWidthDp = 1.8f)
                     Column {
                         Text(
                             text = if (uiState.settings.arabicLabelsEnabled || uiState.settings.appLanguage.contains("Bilingual")) {
-                                "AYAHZEN • آية زين"
+                                "SABRZEN • صبر زين"
                             } else {
-                                "AYAHZEN"
+                                "SABRZEN"
                             },
-                            style = AyahZenTypography.dotLabel.copy(
+                            style = SabrZenTypography.dotLabel.copy(
                                 fontSize = 14.sp,
                                 letterSpacing = 2.sp
                             ),
@@ -135,7 +135,7 @@ fun HomeScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = if (tokens.isDark) AyahZenIcons.Light else AyahZenIcons.Dark,
+                            imageVector = if (tokens.isDark) SabrZenIcons.Light else SabrZenIcons.Dark,
                             contentDescription = "Toggle theme",
                             tint = MaterialTheme.colorScheme.onBackground,
                             modifier = Modifier.size(20.dp)
@@ -146,7 +146,7 @@ fun HomeScreen(
         }
 
         item {
-            AyahZenCard(
+            SabrZenCard(
                 cornerRadius = 20.dp,
                 contentPadding = PaddingValues(20.dp)
             ) {
@@ -156,13 +156,13 @@ fun HomeScreen(
                 ) {
                     Text(
                         text = uiState.currentTimeText,
-                        style = AyahZenTypography.dotClockLarge,
+                        style = SabrZenTypography.dotClockLarge,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Column(modifier = Modifier.padding(bottom = 8.dp)) {
                         Text(
                             text = ":${uiState.currentSecondsText}",
-                            style = AyahZenTypography.monoLarge.copy(fontSize = 18.sp),
+                            style = SabrZenTypography.monoLarge.copy(fontSize = 18.sp),
                             color = tokens.signalRed
                         )
                         Text(
@@ -219,7 +219,7 @@ fun HomeScreen(
         }
 
         item {
-            AyahZenCard(
+            SabrZenCard(
                 highlighted = true,
                 onClick = { showFullScheduleDialog = true },
                 cornerRadius = 20.dp,
@@ -252,7 +252,7 @@ fun HomeScreen(
                         }
                         Text(
                             text = nextHeader,
-                            style = AyahZenTypography.dotLabel,
+                            style = SabrZenTypography.dotLabel,
                             color = tokens.textMuted,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -261,7 +261,7 @@ fun HomeScreen(
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = uiState.nextPrayer.time,
-                        style = AyahZenTypography.monoTabular.copy(fontWeight = FontWeight.Bold),
+                        style = SabrZenTypography.monoTabular.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onBackground
                     )
                 }
@@ -275,7 +275,7 @@ fun HomeScreen(
                 ) {
                     Text(
                         text = "-${uiState.nextPrayer.countdown}",
-                        style = AyahZenTypography.dotDisplayMedium.copy(fontSize = 36.sp),
+                        style = SabrZenTypography.dotDisplayMedium.copy(fontSize = 36.sp),
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
@@ -291,7 +291,7 @@ fun HomeScreen(
         }
 
         item {
-            AyahZenCard(
+            SabrZenCard(
                 cornerRadius = 18.dp,
                 contentPadding = PaddingValues(16.dp)
             ) {
@@ -302,7 +302,7 @@ fun HomeScreen(
                 ) {
                     Text(
                         text = "01 // PRAYER MATRIX",
-                        style = AyahZenTypography.dotLabel,
+                        style = SabrZenTypography.dotLabel,
                         color = tokens.textMuted,
                         modifier = Modifier.weight(1f),
                         maxLines = 1,
@@ -414,7 +414,7 @@ fun HomeScreen(
                                 )
                             } else {
                                 Icon(
-                                    imageVector = AyahZenIcons.Refresh,
+                                    imageVector = SabrZenIcons.Refresh,
                                     contentDescription = stringResource(R.string.prayer_refresh_desc),
                                     tint = tokens.textMuted,
                                     modifier = Modifier.size(18.dp)
@@ -427,7 +427,7 @@ fun HomeScreen(
         }
 
         item {
-            AyahZenCard(
+            SabrZenCard(
                 onClick = { onNavigateTab("tracker") },
                 cornerRadius = 18.dp,
                 contentPadding = PaddingValues(16.dp),
@@ -441,7 +441,7 @@ fun HomeScreen(
                     Column {
                         Text(
                             text = "02 // WORSHIP LOG",
-                            style = AyahZenTypography.dotLabel,
+                            style = SabrZenTypography.dotLabel,
                             color = tokens.textMuted
                         )
                         Spacer(modifier = Modifier.height(4.dp))
@@ -465,7 +465,7 @@ fun HomeScreen(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     text = "03 // QUICK ACCESS",
-                    style = AyahZenTypography.dotLabel,
+                    style = SabrZenTypography.dotLabel,
                     color = tokens.textMuted
                 )
 
@@ -477,7 +477,7 @@ fun HomeScreen(
                         index = "01",
                         title = "Al-Quran",
                         subtitle = "$surahCount Surahs",
-                        icon = AyahZenIcons.Quran,
+                        icon = SabrZenIcons.Quran,
                         modifier = Modifier.weight(1.15f),
                         testTag = "tile_quran",
                         onClick = { onNavigateTab("quran") }
@@ -491,7 +491,7 @@ fun HomeScreen(
                         } else {
                             "Compass"
                         },
-                        icon = AyahZenIcons.Qibla,
+                        icon = SabrZenIcons.Qibla,
                         accentDot = true,
                         modifier = Modifier.weight(0.85f),
                         testTag = "tile_qibla",
@@ -507,7 +507,7 @@ fun HomeScreen(
                         index = "03",
                         title = "Tasbeeh",
                         subtitle = "${uiState.tasbeehCount}/${uiState.tasbeehTarget}",
-                        icon = AyahZenIcons.Tasbeeh,
+                        icon = SabrZenIcons.Tasbeeh,
                         modifier = Modifier.weight(0.9f),
                         testTag = "tile_tasbeeh",
                         onClick = { onNavigateTab("tasbeeh") }
@@ -516,7 +516,7 @@ fun HomeScreen(
                         index = "04",
                         title = "Daily Duas",
                         subtitle = "${IslamicData.sampleDuas.size} Supplications",
-                        icon = AyahZenIcons.Dua,
+                        icon = SabrZenIcons.Dua,
                         modifier = Modifier.weight(1.1f),
                         testTag = "tile_duas",
                         onClick = { onNavigateTab("duas") }
@@ -531,7 +531,7 @@ fun HomeScreen(
                         index = "05",
                         title = "Hadith",
                         subtitle = "6 Books",
-                        icon = AyahZenIcons.Hadith,
+                        icon = SabrZenIcons.Hadith,
                         modifier = Modifier.weight(1f),
                         testTag = "tile_hadith",
                         onClick = { onNavigateTab("hadith") }
@@ -540,7 +540,7 @@ fun HomeScreen(
                         index = "06",
                         title = "99 Names",
                         subtitle = "Asma ul Husna",
-                        icon = AyahZenIcons.Names,
+                        icon = SabrZenIcons.Names,
                         modifier = Modifier.weight(1f),
                         testTag = "tile_names",
                         onClick = { onNavigateTab("names") }
@@ -555,7 +555,7 @@ fun HomeScreen(
                         index = "07",
                         title = "Tracker",
                         subtitle = "5 Daily",
-                        icon = AyahZenIcons.Tracker,
+                        icon = SabrZenIcons.Tracker,
                         modifier = Modifier.weight(1f),
                         testTag = "tile_tracker",
                         onClick = { onNavigateTab("tracker") }
@@ -564,7 +564,7 @@ fun HomeScreen(
                         index = "08",
                         title = "Zakat",
                         subtitle = "2.5% Calc",
-                        icon = AyahZenIcons.Zakat,
+                        icon = SabrZenIcons.Zakat,
                         modifier = Modifier.weight(1f),
                         testTag = "tile_zakat",
                         onClick = { onNavigateTab("calculator") }
@@ -575,7 +575,7 @@ fun HomeScreen(
 
         item {
             val (ayah, surah) = featuredAyah
-            AyahZenCard(
+            SabrZenCard(
                 onClick = { onNavigateTab("quran") },
                 cornerRadius = 18.dp
             ) {
@@ -586,7 +586,7 @@ fun HomeScreen(
                 ) {
                     Text(
                         text = "04 // AYAH OF THE DAY",
-                        style = AyahZenTypography.dotLabel,
+                        style = SabrZenTypography.dotLabel,
                         color = tokens.textMuted
                     )
                     DotMatrixBadge(text = "${surah.englishName} ${surah.number}:${ayah.numberInSurah}")
@@ -612,7 +612,7 @@ fun HomeScreen(
         }
 
         item {
-            AyahZenCard(
+            SabrZenCard(
                 onClick = { onNavigateTab("hadith") },
                 cornerRadius = 18.dp
             ) {
@@ -623,7 +623,7 @@ fun HomeScreen(
                 ) {
                     Text(
                         text = "05 // DAILY HADITH",
-                        style = AyahZenTypography.dotLabel,
+                        style = SabrZenTypography.dotLabel,
                         color = tokens.textMuted
                     )
                     DotMatrixBadge(text = featuredHadith.collection)
@@ -695,7 +695,7 @@ private fun PrayerMatrixCell(
     modifier: Modifier = Modifier,
     isCurrent: Boolean = false
 ) {
-    val tokens = AyahZenThemeTokens.colors
+    val tokens = SabrZenThemeTokens.colors
     val compactTime = time.replace(" AM", "a").replace(" PM", "p")
     Column(
         modifier = modifier
@@ -742,7 +742,7 @@ private fun PrayerMatrixCell(
         )
         Text(
             text = compactTime,
-            style = AyahZenTypography.monoTabular.copy(fontSize = 11.sp),
+            style = SabrZenTypography.monoTabular.copy(fontSize = 11.sp),
             color = MaterialTheme.colorScheme.onBackground,
             maxLines = 1
         )
@@ -760,8 +760,8 @@ private fun BentoToolTile(
     testTag: String? = null,
     onClick: () -> Unit
 ) {
-    val tokens = AyahZenThemeTokens.colors
-    AyahZenCard(
+    val tokens = SabrZenThemeTokens.colors
+    SabrZenCard(
         modifier = modifier.let { if (testTag != null) it.testTag(testTag) else it },
         onClick = onClick,
         cornerRadius = 16.dp,
@@ -774,7 +774,7 @@ private fun BentoToolTile(
         ) {
             Text(
                 text = index,
-                style = AyahZenTypography.monoTabular.copy(fontSize = 11.sp),
+                style = SabrZenTypography.monoTabular.copy(fontSize = 11.sp),
                 color = if (accentDot) tokens.signalRed else tokens.textMuted
             )
             Icon(

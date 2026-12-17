@@ -13,7 +13,7 @@ import com.example.audio.QuranAudioService
 import com.example.audio.QuranMediaItemFactory
 import com.example.audio.QuranPlaybackManager
 import com.example.data.Ayah
-import com.example.data.AyahZenViewModel
+import com.example.data.SabrZenViewModel
 import com.example.data.PreferencesRepository
 import com.example.data.RecitationRepeatMode
 import com.example.data.ReciterCatalog
@@ -493,7 +493,7 @@ class QuranPlaybackManagerTest {
     @Test
     fun `preferences repository migrates legacy multi-translation settings to a single source`() {
         val app = ApplicationProvider.getApplicationContext<Application>()
-        val rawPrefs = app.getSharedPreferences("ayahzen_prefs", Context.MODE_PRIVATE)
+        val rawPrefs = app.getSharedPreferences("sabrzen_prefs", Context.MODE_PRIVATE)
         val repo = PreferencesRepository(app)
         try {
             // Legacy multi-select set without explicit single key
@@ -569,7 +569,7 @@ class QuranPlaybackManagerTest {
     @Test
     fun `prayer tracker resets when saved date is yesterday`() {
         val app = ApplicationProvider.getApplicationContext<Application>()
-        val rawPrefs = app.getSharedPreferences("ayahzen_prefs", Context.MODE_PRIVATE)
+        val rawPrefs = app.getSharedPreferences("sabrzen_prefs", Context.MODE_PRIVATE)
         val repo = PreferencesRepository(app)
         try {
             val yesterday = LocalDate.now(TimeZone.getDefault().toZoneId()).minusDays(1).toString()
@@ -593,7 +593,7 @@ class QuranPlaybackManagerTest {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val repo = PreferencesRepository(app)
         repo.clearAllData()
-        val viewModel = AyahZenViewModel(app)
+        val viewModel = SabrZenViewModel(app)
         try {
             val initialStreak = viewModel.uiState.value.streakDays
             val prayers = listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha")

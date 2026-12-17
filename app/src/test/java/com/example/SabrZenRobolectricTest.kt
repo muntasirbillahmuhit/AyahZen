@@ -19,9 +19,9 @@ import androidx.compose.ui.test.performScrollToKey
 import android.media.AudioManager
 import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
-import com.example.data.AyahZenViewModel
+import com.example.data.SabrZenViewModel
 import com.example.data.LocationHelper
-import com.example.ui.theme.AyahZenTheme
+import com.example.ui.theme.SabrZenTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
@@ -32,27 +32,27 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
-class AyahZenRobolectricTest {
+class SabrZenRobolectricTest {
 
     @get:Rule
     val composeRule = createComposeRule()
 
     @Test
-    fun `app branding strings match AyahZen`() {
+    fun `app branding strings match SabrZen`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        assertEquals("AyahZen", context.getString(R.string.app_name))
+        assertEquals("SabrZen", context.getString(R.string.app_name))
         assertEquals("Find Peace. Live Islam.", context.getString(R.string.app_tagline))
     }
 
     @Test
     fun `onboarding to home navigation and core tools work end to end`() {
         val app = ApplicationProvider.getApplicationContext<Application>()
-        val viewModel = AyahZenViewModel(app)
+        val viewModel = SabrZenViewModel(app)
 
         composeRule.setContent {
             val state by viewModel.uiState.collectAsState()
-            AyahZenTheme(themeMode = state.settings.themeMode) {
-                AyahZenAppRoot(
+            SabrZenTheme(themeMode = state.settings.themeMode) {
+                SabrZenAppRoot(
                     viewModel = viewModel,
                     uiState = state,
                     skipSplashForTest = true
@@ -172,7 +172,7 @@ class AyahZenRobolectricTest {
         composeRule.onNodeWithTag("settings_category_privacy").assertDoesNotExist()
         composeRule.onNodeWithTag("settings_detail_privacy").assertDoesNotExist()
 
-        // Back to category list -> scroll to About AyahZen category, verify no Privacy Policy or stack details, and test Replay Onboarding
+        // Back to category list -> scroll to About SabrZen category, verify no Privacy Policy or stack details, and test Replay Onboarding
         composeRule.onNodeWithTag("topbar_back_button").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("settings_category_list").performScrollToKey("about")
@@ -215,9 +215,9 @@ class AyahZenRobolectricTest {
 
             val app = ApplicationProvider.getApplicationContext<Application>()
             // Ensure fresh preferences have no hardcoded Mecca defaults
-            app.getSharedPreferences("ayahzen_prefs", Context.MODE_PRIVATE).edit().clear().commit()
+            app.getSharedPreferences("sabrzen_prefs", Context.MODE_PRIVATE).edit().clear().commit()
 
-            val viewModel = AyahZenViewModel(app)
+            val viewModel = SabrZenViewModel(app)
 
             // Fixed instant: 2026-12-15 08:30:45 UTC -> 14:30:45 (02:30:45 PM) in Dhaka (UTC+6), 11:30:45 AM in Mecca (UTC+3)
             val fixedInstant = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply {
@@ -303,14 +303,14 @@ class AyahZenRobolectricTest {
         org.junit.Assert.assertTrue(nas.ayahs.last().bengaliTranslation.isNotBlank())
 
         // Verify ViewModel + UI recitation flow (Mini Player -> Full Player -> Repeat -> Reciter)
-        val viewModel = AyahZenViewModel(app)
+        val viewModel = SabrZenViewModel(app)
         viewModel.completeOnboarding()
 
         val openPlayerSignal = androidx.compose.runtime.mutableIntStateOf(0)
         composeRule.setContent {
             val state by viewModel.uiState.collectAsState()
-            AyahZenTheme(themeMode = state.settings.themeMode) {
-                AyahZenAppRoot(
+            SabrZenTheme(themeMode = state.settings.themeMode) {
+                SabrZenAppRoot(
                     viewModel = viewModel,
                     uiState = state,
                     skipSplashForTest = true,
@@ -415,7 +415,7 @@ class AyahZenRobolectricTest {
     fun `reader tafsir stays separate while surah player displays one translation configured in settings`() {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val prefsRepo = com.example.data.PreferencesRepository(app)
-        val viewModel = AyahZenViewModel(app)
+        val viewModel = SabrZenViewModel(app)
 
         // 1. Verify TafsirCatalog contains all requested authentic sources
         val sourceIds = com.example.data.TafsirCatalog.sources.map { it.id }
@@ -427,8 +427,8 @@ class AyahZenRobolectricTest {
 
         composeRule.setContent {
             val state by viewModel.uiState.collectAsState()
-            AyahZenTheme(themeMode = state.settings.themeMode) {
-                AyahZenAppRoot(
+            SabrZenTheme(themeMode = state.settings.themeMode) {
+                SabrZenAppRoot(
                     viewModel = viewModel,
                     uiState = state,
                     skipSplashForTest = true
@@ -645,13 +645,13 @@ class AyahZenRobolectricTest {
     fun `single global surah audio player supports sequential ayah navigation repeat wrap and auto-next toggle`() {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val prefsRepo = com.example.data.PreferencesRepository(app)
-        val viewModel = AyahZenViewModel(app)
+        val viewModel = SabrZenViewModel(app)
         viewModel.completeOnboarding()
 
         composeRule.setContent {
             val state by viewModel.uiState.collectAsState()
-            AyahZenTheme(themeMode = state.settings.themeMode) {
-                AyahZenAppRoot(
+            SabrZenTheme(themeMode = state.settings.themeMode) {
+                SabrZenAppRoot(
                     viewModel = viewModel,
                     uiState = state,
                     skipSplashForTest = true
@@ -752,17 +752,17 @@ class AyahZenRobolectricTest {
     @Test
     fun `location ui is hidden while schedule deep-links to prayer calculation and backend coordinates persist`() {
         val app = ApplicationProvider.getApplicationContext<Application>()
-        app.getSharedPreferences("ayahzen_prefs", Context.MODE_PRIVATE).edit().clear().commit()
+        app.getSharedPreferences("sabrzen_prefs", Context.MODE_PRIVATE).edit().clear().commit()
         val originalTz = java.util.TimeZone.getDefault()
         try {
             java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("UTC"))
-            val viewModel = AyahZenViewModel(app)
+            val viewModel = SabrZenViewModel(app)
             viewModel.completeOnboarding()
 
             composeRule.setContent {
                 val state by viewModel.uiState.collectAsState()
-                AyahZenTheme(themeMode = state.settings.themeMode) {
-                    AyahZenAppRoot(
+                SabrZenTheme(themeMode = state.settings.themeMode) {
+                    SabrZenAppRoot(
                         viewModel = viewModel,
                         uiState = state,
                         skipSplashForTest = true
@@ -1002,7 +1002,7 @@ class AyahZenRobolectricTest {
                 )
             )
 
-            val viewModel = AyahZenViewModel(app)
+            val viewModel = SabrZenViewModel(app)
             assertEquals("05:17 AM", viewModel.uiState.value.prayerTimes.fajr)
             assertEquals("05:19 PM", viewModel.uiState.value.prayerTimes.maghrib)
             assertEquals(com.example.data.PrayerTimeSource.API_CACHED, viewModel.uiState.value.prayerTimes.source)
@@ -1015,8 +1015,8 @@ class AyahZenRobolectricTest {
 
             composeRule.setContent {
                 val uiState by viewModel.uiState.collectAsState()
-                AyahZenTheme {
-                    AyahZenAppRoot(viewModel = viewModel, uiState = uiState, skipSplashForTest = true)
+                SabrZenTheme {
+                    SabrZenAppRoot(viewModel = viewModel, uiState = uiState, skipSplashForTest = true)
                 }
             }
             composeRule.waitForIdle()

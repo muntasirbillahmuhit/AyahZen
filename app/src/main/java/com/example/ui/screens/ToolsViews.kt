@@ -34,19 +34,19 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.AsmaName
-import com.example.data.AyahZenUiState
+import com.example.data.SabrZenUiState
 import com.example.data.IslamicData
 import com.example.data.PrayerCalculator
 import com.example.ui.designsystem.*
-import com.example.ui.theme.AyahZenThemeTokens
-import com.example.ui.theme.AyahZenTypography
+import com.example.ui.theme.SabrZenThemeTokens
+import com.example.ui.theme.SabrZenTypography
 import java.util.Locale
 
 private val TASBEEH_TARGETS = listOf(33, 99, 100, 1000)
 
 @Composable
 fun HadithCollectionView() {
-    val tokens = AyahZenThemeTokens.colors
+    val tokens = SabrZenThemeTokens.colors
     var search by remember { mutableStateOf("") }
     var selectedCollection by remember { mutableStateOf("All") }
     var expandedId by remember { mutableStateOf<String?>(null) }
@@ -73,11 +73,11 @@ fun HadithCollectionView() {
             .testTag("tool_hadith_view"),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        AyahZenTextField(
+        SabrZenTextField(
             value = search,
             onValueChange = { search = it },
             placeholder = "Search Hadith by keyword or narrator...",
-            leadingIcon = AyahZenIcons.Search
+            leadingIcon = SabrZenIcons.Search
         )
 
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -96,7 +96,7 @@ fun HadithCollectionView() {
         ) {
             items(filtered, key = { it.id }) { hadith ->
                 val isExpanded = expandedId == hadith.id
-                AyahZenCard(
+                SabrZenCard(
                     onClick = { expandedId = if (isExpanded) null else hadith.id }
                 ) {
                     Row(
@@ -161,7 +161,7 @@ fun HadithCollectionView() {
 
 @Composable
 fun DailyDuasView() {
-    val tokens = AyahZenThemeTokens.colors
+    val tokens = SabrZenThemeTokens.colors
     var search by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("All") }
 
@@ -186,11 +186,11 @@ fun DailyDuasView() {
             .testTag("tool_duas_view"),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        AyahZenTextField(
+        SabrZenTextField(
             value = search,
             onValueChange = { search = it },
             placeholder = "Search Duas...",
-            leadingIcon = AyahZenIcons.Search
+            leadingIcon = SabrZenIcons.Search
         )
 
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -208,7 +208,7 @@ fun DailyDuasView() {
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             items(filtered, key = { it.id }) { dua ->
-                AyahZenCard {
+                SabrZenCard {
                     DotMatrixBadge(text = dua.category)
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
@@ -260,7 +260,7 @@ fun DailyDuasView() {
 
 @Composable
 fun AsmaUlHusnaView() {
-    val tokens = AyahZenThemeTokens.colors
+    val tokens = SabrZenThemeTokens.colors
     var search by remember { mutableStateOf("") }
     var inspectedName by remember { mutableStateOf<AsmaName?>(null) }
 
@@ -281,11 +281,11 @@ fun AsmaUlHusnaView() {
             .testTag("tool_names_view"),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        AyahZenTextField(
+        SabrZenTextField(
             value = search,
             onValueChange = { search = it },
             placeholder = "Search 99 Names by number or meaning...",
-            leadingIcon = AyahZenIcons.Search
+            leadingIcon = SabrZenIcons.Search
         )
 
         LazyColumn(
@@ -293,7 +293,7 @@ fun AsmaUlHusnaView() {
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             items(filtered, key = { it.number }) { item ->
-                AyahZenCard(
+                SabrZenCard(
                     onClick = { inspectedName = item },
                     cornerRadius = 16.dp,
                     contentPadding = PaddingValues(14.dp)
@@ -318,7 +318,7 @@ fun AsmaUlHusnaView() {
                             ) {
                                 Text(
                                     text = item.number.toString().padStart(2, '0'),
-                                    style = AyahZenTypography.monoTabular.copy(fontWeight = FontWeight.Bold)
+                                    style = SabrZenTypography.monoTabular.copy(fontWeight = FontWeight.Bold)
                                 )
                             }
                             Column {
@@ -345,7 +345,7 @@ fun AsmaUlHusnaView() {
     }
 
     inspectedName?.let { name ->
-        AyahZenDialog(
+        SabrZenDialog(
             title = name.transliteration,
             subtitle = "NAME ${name.number.toString().padStart(2, '0')} OF 99",
             onDismissRequest = { inspectedName = null }
@@ -376,13 +376,13 @@ fun AsmaUlHusnaView() {
 
 @Composable
 fun DigitalTasbeehView(
-    uiState: AyahZenUiState,
+    uiState: SabrZenUiState,
     onIncrement: () -> Unit,
     onReset: () -> Unit,
     onSelectTarget: (Int) -> Unit,
     onSelectPhrase: (Int) -> Unit
 ) {
-    val tokens = AyahZenThemeTokens.colors
+    val tokens = SabrZenThemeTokens.colors
     val haptic = LocalHapticFeedback.current
     var showResetConfirm by remember { mutableStateOf(false) }
 
@@ -417,7 +417,7 @@ fun DigitalTasbeehView(
             }
         }
 
-        AyahZenCard {
+        SabrZenCard {
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -476,13 +476,13 @@ fun DigitalTasbeehView(
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     text = "${uiState.tasbeehCount}",
-                    style = AyahZenTypography.dotClockLarge,
+                    style = SabrZenTypography.dotClockLarge,
                     color = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.testTag("tasbeeh_count_text")
                 )
                 Text(
                     text = "TARGET // ${uiState.tasbeehTarget}",
-                    style = AyahZenTypography.dotLabel,
+                    style = SabrZenTypography.dotLabel,
                     color = tokens.textMuted
                 )
             }
@@ -513,7 +513,7 @@ fun DigitalTasbeehView(
                 ) {
                     Text(
                         text = "$targetVal",
-                        style = AyahZenTypography.monoTabular,
+                        style = SabrZenTypography.monoTabular,
                         color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                     )
                 }
@@ -524,21 +524,21 @@ fun DigitalTasbeehView(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            AyahZenButton(
+            SabrZenButton(
                 text = "Reset",
                 onClick = { showResetConfirm = true },
-                style = AyahZenButtonStyle.OUTLINED,
-                leadingIcon = AyahZenIcons.Refresh,
+                style = SabrZenButtonStyle.OUTLINED,
+                leadingIcon = SabrZenIcons.Refresh,
                 modifier = Modifier.weight(1f),
                 testTag = "tasbeeh_reset_button"
             )
-            AyahZenButton(
+            SabrZenButton(
                 text = "Count (+1)",
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onIncrement()
                 },
-                style = AyahZenButtonStyle.ACCENT_RED,
+                style = SabrZenButtonStyle.ACCENT_RED,
                 modifier = Modifier.weight(1.6f),
                 testTag = "tasbeeh_increment_button"
             )
@@ -552,7 +552,7 @@ fun DigitalTasbeehView(
     }
 
     if (showResetConfirm) {
-        AyahZenDialog(
+        SabrZenDialog(
             title = "Reset Counter?",
             subtitle = "TASBEEH SESSION",
             onDismissRequest = { showResetConfirm = false },
@@ -573,10 +573,10 @@ fun DigitalTasbeehView(
 
 @Composable
 fun PrayerTrackerView(
-    uiState: AyahZenUiState,
+    uiState: SabrZenUiState,
     onTogglePrayer: (String) -> Unit
 ) {
-    val tokens = AyahZenThemeTokens.colors
+    val tokens = SabrZenThemeTokens.colors
     val prayers = listOf(
         "Fajr" to uiState.prayerTimes.fajr,
         "Dhuhr" to uiState.prayerTimes.dhuhr,
@@ -593,7 +593,7 @@ fun PrayerTrackerView(
             .testTag("tool_tracker_view"),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        AyahZenCard(highlighted = true) {
+        SabrZenCard(highlighted = true) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -602,13 +602,13 @@ fun PrayerTrackerView(
                 Column {
                     Text(
                         text = "DAILY COMPLETION",
-                        style = AyahZenTypography.dotLabel,
+                        style = SabrZenTypography.dotLabel,
                         color = tokens.textMuted
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "${uiState.completedPrayersCount} / 5 PRAYED",
-                        style = AyahZenTypography.dotDisplayMedium.copy(fontSize = 28.sp)
+                        style = SabrZenTypography.dotDisplayMedium.copy(fontSize = 28.sp)
                     )
                 }
                 DotMatrixBadge(
@@ -625,7 +625,7 @@ fun PrayerTrackerView(
             val isNext = uiState.nextPrayer.name.equals(name, ignoreCase = true)
             val passed = PrayerCalculator.hasPrayerPassed(time, uiState.prayerTimes.timezone)
 
-            AyahZenCard(
+            SabrZenCard(
                 onClick = { onTogglePrayer(name) },
                 accentBorder = checked,
                 cornerRadius = 16.dp,
@@ -658,7 +658,7 @@ fun PrayerTrackerView(
                         ) {
                             if (checked) {
                                 Icon(
-                                    imageVector = AyahZenIcons.Check,
+                                    imageVector = SabrZenIcons.Check,
                                     contentDescription = "$name completed",
                                     tint = MaterialTheme.colorScheme.onSecondary,
                                     modifier = Modifier.size(16.dp)
@@ -686,7 +686,7 @@ fun PrayerTrackerView(
 
                     Text(
                         text = time,
-                        style = AyahZenTypography.monoTabular.copy(fontWeight = FontWeight.Bold),
+                        style = SabrZenTypography.monoTabular.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onBackground
                     )
                 }
@@ -697,7 +697,7 @@ fun PrayerTrackerView(
 
 @Composable
 fun ZakatCalculatorView() {
-    val tokens = AyahZenThemeTokens.colors
+    val tokens = SabrZenThemeTokens.colors
     var cashInput by remember { mutableStateOf("10000") }
     var goldSilverInput by remember { mutableStateOf("0") }
     var investmentsInput by remember { mutableStateOf("0") }
@@ -722,7 +722,7 @@ fun ZakatCalculatorView() {
             .testTag("tool_zakat_view"),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        AyahZenCard(
+        SabrZenCard(
             highlighted = eligible,
             accentBorder = eligible
         ) {
@@ -733,7 +733,7 @@ fun ZakatCalculatorView() {
             ) {
                 Text(
                     text = "ESTIMATED ZAKAT DUE (2.5%)",
-                    style = AyahZenTypography.dotLabel,
+                    style = SabrZenTypography.dotLabel,
                     color = tokens.textMuted
                 )
                 DotMatrixBadge(
@@ -744,25 +744,25 @@ fun ZakatCalculatorView() {
             Spacer(modifier = Modifier.height(10.dp))
             Text(
                 text = String.format(Locale.US, "$%,.2f", zakatDue),
-                style = AyahZenTypography.dotClockLarge.copy(fontSize = 42.sp),
+                style = SabrZenTypography.dotClockLarge.copy(fontSize = 42.sp),
                 color = MaterialTheme.colorScheme.onBackground
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = "NET ZAKATABLE WEALTH: ${String.format(Locale.US, "$%,.2f", netWealth)}",
-                style = AyahZenTypography.monoTabular,
+                style = SabrZenTypography.monoTabular,
                 color = tokens.textMuted
             )
         }
 
-        AyahZenCard {
+        SabrZenCard {
             Text(
                 text = "ASSET & LIABILITY INPUTS",
-                style = AyahZenTypography.dotLabel,
+                style = SabrZenTypography.dotLabel,
                 color = tokens.textMuted
             )
             Spacer(modifier = Modifier.height(12.dp))
-            AyahZenTextField(
+            SabrZenTextField(
                 value = cashInput,
                 onValueChange = { cashInput = it },
                 placeholder = "0.00",
@@ -771,7 +771,7 @@ fun ZakatCalculatorView() {
                 testTag = "zakat_cash_input"
             )
             Spacer(modifier = Modifier.height(10.dp))
-            AyahZenTextField(
+            SabrZenTextField(
                 value = goldSilverInput,
                 onValueChange = { goldSilverInput = it },
                 placeholder = "0.00",
@@ -779,7 +779,7 @@ fun ZakatCalculatorView() {
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
             )
             Spacer(modifier = Modifier.height(10.dp))
-            AyahZenTextField(
+            SabrZenTextField(
                 value = investmentsInput,
                 onValueChange = { investmentsInput = it },
                 placeholder = "0.00",
@@ -787,7 +787,7 @@ fun ZakatCalculatorView() {
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
             )
             Spacer(modifier = Modifier.height(10.dp))
-            AyahZenTextField(
+            SabrZenTextField(
                 value = liabilitiesInput,
                 onValueChange = { liabilitiesInput = it },
                 placeholder = "0.00",
@@ -795,7 +795,7 @@ fun ZakatCalculatorView() {
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
             )
             Spacer(modifier = Modifier.height(10.dp))
-            AyahZenTextField(
+            SabrZenTextField(
                 value = nisabThreshold,
                 onValueChange = { nisabThreshold = it },
                 placeholder = "5500",

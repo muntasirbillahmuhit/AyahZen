@@ -33,7 +33,7 @@ val DotMatrixFontFamily = FontFamily(
     Font(R.font.dotgothic16, FontWeight.Bold)
 )
 
-object AyahZenTypography {
+object SabrZenTypography {
     val dotClockLarge = TextStyle(
         fontFamily = DotMatrixFontFamily,
         fontWeight = FontWeight.Normal,

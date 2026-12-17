@@ -14,11 +14,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import com.example.data.AyahZenUiState
+import com.example.data.SabrZenUiState
 import com.example.data.IslamicData
 import com.example.ui.designsystem.*
-import com.example.ui.theme.AyahZenThemeTokens
-import com.example.ui.theme.AyahZenTypography
+import com.example.ui.theme.SabrZenThemeTokens
+import com.example.ui.theme.SabrZenTypography
 
 private data class ToolHubEntry(
     val id: String,
@@ -31,18 +31,18 @@ private data class ToolHubEntry(
 
 private val TOOL_ENTRIES by lazy {
     listOf(
-        ToolHubEntry("hadith", "01", "Hadith Collections", "Sahih al-Bukhari, Muslim, Nawawi & Riyad as-Salihin", AyahZenIcons.Hadith),
-        ToolHubEntry("duas", "02", "Daily Duas", "20+ authentic supplications with references & virtues", AyahZenIcons.Dua),
-        ToolHubEntry("names", "03", "99 Names of Allah", "Complete Asma ul Husna with meanings & reflections", AyahZenIcons.Names),
-        ToolHubEntry("tasbeeh", "04", "Digital Tasbeeh", "Haptic geometric dhikr ring with custom targets", AyahZenIcons.Tasbeeh, accentRed = true),
-        ToolHubEntry("tracker", "05", "Prayer Tracker", "Log 5 daily obligatory prayers and build streaks", AyahZenIcons.Tracker),
-        ToolHubEntry("calculator", "06", "Zakat Calculator", "Nisab-aware 2.5% annual charity breakdown", AyahZenIcons.Zakat)
+        ToolHubEntry("hadith", "01", "Hadith Collections", "Sahih al-Bukhari, Muslim, Nawawi & Riyad as-Salihin", SabrZenIcons.Hadith),
+        ToolHubEntry("duas", "02", "Daily Duas", "20+ authentic supplications with references & virtues", SabrZenIcons.Dua),
+        ToolHubEntry("names", "03", "99 Names of Allah", "Complete Asma ul Husna with meanings & reflections", SabrZenIcons.Names),
+        ToolHubEntry("tasbeeh", "04", "Digital Tasbeeh", "Haptic geometric dhikr ring with custom targets", SabrZenIcons.Tasbeeh, accentRed = true),
+        ToolHubEntry("tracker", "05", "Prayer Tracker", "Log 5 daily obligatory prayers and build streaks", SabrZenIcons.Tracker),
+        ToolHubEntry("calculator", "06", "Zakat Calculator", "Nisab-aware 2.5% annual charity breakdown", SabrZenIcons.Zakat)
     )
 }
 
 @Composable
 fun ToolsScreen(
-    uiState: AyahZenUiState,
+    uiState: SabrZenUiState,
     initialTool: String = "hub",
     onTogglePrayer: (String) -> Unit,
     onIncrementTasbeeh: () -> Unit,
@@ -53,7 +53,7 @@ fun ToolsScreen(
 ) {
     var activeTool by remember(initialTool) { mutableStateOf(initialTool) }
     var showEventsDialog by remember { mutableStateOf(false) }
-    val tokens = AyahZenThemeTokens.colors
+    val tokens = SabrZenThemeTokens.colors
 
     if (activeTool != "hub") {
         BackHandler {
@@ -92,7 +92,7 @@ fun ToolsScreen(
                 "calculator" -> "CHARITY // NISAB 2.5%"
                 else -> "UTILITIES"
             }
-            AyahZenTopBar(
+            SabrZenTopBar(
                 title = title,
                 subtitle = sub,
                 onBackClick = {
@@ -104,14 +104,14 @@ fun ToolsScreen(
                 }
             )
         } else {
-            AyahZenTopBar(
+            SabrZenTopBar(
                 title = "Spiritual Tools",
                 subtitle = "UTILITIES // 06 TOOLS",
                 trailingAction = {
-                    AyahZenButton(
+                    SabrZenButton(
                         text = "Hijri Events",
                         onClick = { showEventsDialog = true },
-                        style = AyahZenButtonStyle.OUTLINED
+                        style = SabrZenButtonStyle.OUTLINED
                     )
                 }
             )
@@ -142,7 +142,7 @@ fun ToolsScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(toolEntries, key = { it.id }) { entry ->
-                        AyahZenCard(
+                        SabrZenCard(
                             onClick = { activeTool = entry.id },
                             cornerRadius = 16.dp,
                             modifier = Modifier.testTag("hub_tool_${entry.id}")
@@ -158,7 +158,7 @@ fun ToolsScreen(
                                 ) {
                                     Text(
                                         text = entry.index,
-                                        style = AyahZenTypography.monoTabular,
+                                        style = SabrZenTypography.monoTabular,
                                         color = if (entry.accentRed) tokens.signalRed else tokens.textMuted
                                     )
                                     Icon(
@@ -182,7 +182,7 @@ fun ToolsScreen(
                                     )
                                 }
                                 Icon(
-                                    imageVector = AyahZenIcons.ChevronRight,
+                                    imageVector = SabrZenIcons.ChevronRight,
                                     contentDescription = null,
                                     tint = tokens.textMuted
                                 )
@@ -195,7 +195,7 @@ fun ToolsScreen(
     }
 
     if (showEventsDialog) {
-        AyahZenDialog(
+        SabrZenDialog(
             title = "Islamic Calendar",
             subtitle = "SACRED DATES // ${uiState.hijriDate.year} AH",
             onDismissRequest = { showEventsDialog = false }

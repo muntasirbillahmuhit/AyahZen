@@ -2,7 +2,7 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-object AyahZenColors {
+object SabrZenColors {
     val PureBlack = Color(0xFF000000)
     val DeepCharcoal = Color(0xFF121212)
     val ElevatedCharcoal = Color(0xFF1A1A1A)
@@ -22,7 +22,7 @@ object AyahZenColors {
     val SignalRedSoftLight = Color(0xFFFCE8E8)
 }
 
-data class AyahZenExtendedColors(
+data class SabrZenExtendedColors(
     val signalRed: Color,
     val signalRedContainer: Color,
     val borderSubtle: Color,

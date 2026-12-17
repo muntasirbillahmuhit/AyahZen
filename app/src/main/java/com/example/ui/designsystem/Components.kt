@@ -46,21 +46,21 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import com.example.ui.theme.AyahZenThemeTokens
-import com.example.ui.theme.AyahZenTypography
+import com.example.ui.theme.SabrZenThemeTokens
+import com.example.ui.theme.SabrZenTypography
 
-enum class AyahZenButtonStyle {
+enum class SabrZenButtonStyle {
     PRIMARY,
     OUTLINED,
     ACCENT_RED
 }
 
 @Composable
-fun AyahZenButton(
+fun SabrZenButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    style: AyahZenButtonStyle = AyahZenButtonStyle.PRIMARY,
+    style: SabrZenButtonStyle = SabrZenButtonStyle.PRIMARY,
     leadingIcon: ImageVector? = null,
     enabled: Boolean = true,
     testTag: String? = null
@@ -72,20 +72,20 @@ fun AyahZenButton(
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "btnScale"
     )
-    val tokens = AyahZenThemeTokens.colors
+    val tokens = SabrZenThemeTokens.colors
 
     val containerColor = when (style) {
-        AyahZenButtonStyle.PRIMARY -> MaterialTheme.colorScheme.primary
-        AyahZenButtonStyle.ACCENT_RED -> tokens.signalRed
-        AyahZenButtonStyle.OUTLINED -> Color.Transparent
+        SabrZenButtonStyle.PRIMARY -> MaterialTheme.colorScheme.primary
+        SabrZenButtonStyle.ACCENT_RED -> tokens.signalRed
+        SabrZenButtonStyle.OUTLINED -> Color.Transparent
     }
     val contentColor = when (style) {
-        AyahZenButtonStyle.PRIMARY -> MaterialTheme.colorScheme.onPrimary
-        AyahZenButtonStyle.ACCENT_RED -> MaterialTheme.colorScheme.onSecondary
-        AyahZenButtonStyle.OUTLINED -> MaterialTheme.colorScheme.onBackground
+        SabrZenButtonStyle.PRIMARY -> MaterialTheme.colorScheme.onPrimary
+        SabrZenButtonStyle.ACCENT_RED -> MaterialTheme.colorScheme.onSecondary
+        SabrZenButtonStyle.OUTLINED -> MaterialTheme.colorScheme.onBackground
     }
     val border = when (style) {
-        AyahZenButtonStyle.OUTLINED -> BorderStroke(1.dp, tokens.borderStrong)
+        SabrZenButtonStyle.OUTLINED -> BorderStroke(1.dp, tokens.borderStrong)
         else -> null
     }
 
@@ -128,7 +128,7 @@ fun AyahZenButton(
 }
 
 @Composable
-fun AyahZenCard(
+fun SabrZenCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     highlighted: Boolean = false,
@@ -138,7 +138,7 @@ fun AyahZenCard(
     contentPadding: PaddingValues = PaddingValues(18.dp),
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val tokens = AyahZenThemeTokens.colors
+    val tokens = SabrZenThemeTokens.colors
     val borderColor = when {
         accentBorder -> tokens.signalRed
         highlighted -> MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f)
@@ -184,13 +184,13 @@ fun AyahZenCard(
 }
 
 @Composable
-fun AyahZenTopBar(
+fun SabrZenTopBar(
     title: String,
     subtitle: String? = null,
     onBackClick: (() -> Unit)? = null,
     trailingAction: (@Composable () -> Unit)? = null
 ) {
-    val tokens = AyahZenThemeTokens.colors
+    val tokens = SabrZenThemeTokens.colors
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -223,7 +223,7 @@ fun AyahZenTopBar(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = AyahZenIcons.Back,
+                                imageVector = SabrZenIcons.Back,
                                 contentDescription = "Back",
                                 tint = MaterialTheme.colorScheme.onBackground,
                                 modifier = Modifier.size(20.dp)
@@ -255,7 +255,7 @@ fun AyahZenTopBar(
                                 )
                                 Text(
                                     text = currentSubtitle.uppercase(),
-                                    style = AyahZenTypography.dotLabel,
+                                    style = SabrZenTypography.dotLabel,
                                     color = tokens.textMuted,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -282,7 +282,7 @@ fun AyahZenTopBar(
     }
 }
 
-data class AyahZenNavItem(
+data class SabrZenNavItem(
     val route: String,
     val label: String,
     val icon: ImageVector,
@@ -290,12 +290,12 @@ data class AyahZenNavItem(
 )
 
 @Composable
-fun AyahZenBottomBar(
-    items: List<AyahZenNavItem>,
+fun SabrZenBottomBar(
+    items: List<SabrZenNavItem>,
     selectedRoute: String,
     onSelect: (String) -> Unit
 ) {
-    val tokens = AyahZenThemeTokens.colors
+    val tokens = SabrZenThemeTokens.colors
     Surface(
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, tokens.borderSubtle),
@@ -322,7 +322,7 @@ fun AyahZenBottomBar(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    AyahZenNavItemContent(item = item, isSelected = isSelected)
+                    SabrZenNavItemContent(item = item, isSelected = isSelected)
                 }
             }
         }
@@ -330,12 +330,12 @@ fun AyahZenBottomBar(
 }
 
 @Composable
-fun AyahZenNavigationRail(
-    items: List<AyahZenNavItem>,
+fun SabrZenNavigationRail(
+    items: List<SabrZenNavItem>,
     selectedRoute: String,
     onSelect: (String) -> Unit
 ) {
-    val tokens = AyahZenThemeTokens.colors
+    val tokens = SabrZenThemeTokens.colors
     Surface(
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, tokens.borderSubtle),
@@ -349,7 +349,7 @@ fun AyahZenNavigationRail(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            AyahZenLogoMark(modifier = Modifier.size(34.dp))
+            SabrZenLogoMark(modifier = Modifier.size(34.dp))
             Spacer(modifier = Modifier.height(12.dp))
             items.forEach { item ->
                 val isSelected = selectedRoute == item.route
@@ -367,7 +367,7 @@ fun AyahZenNavigationRail(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    AyahZenNavItemContent(item = item, isSelected = isSelected)
+                    SabrZenNavItemContent(item = item, isSelected = isSelected)
                 }
             }
         }
@@ -375,11 +375,11 @@ fun AyahZenNavigationRail(
 }
 
 @Composable
-private fun AyahZenNavItemContent(
-    item: AyahZenNavItem,
+private fun SabrZenNavItemContent(
+    item: SabrZenNavItem,
     isSelected: Boolean
 ) {
-    val tokens = AyahZenThemeTokens.colors
+    val tokens = SabrZenThemeTokens.colors
     val contentColor = if (isSelected) MaterialTheme.colorScheme.onBackground else tokens.textMuted
     Box(contentAlignment = Alignment.TopEnd) {
         Icon(
@@ -408,7 +408,7 @@ private fun AyahZenNavItemContent(
 }
 
 @Composable
-fun AyahZenDialog(
+fun SabrZenDialog(
     title: String,
     subtitle: String? = null,
     onDismissRequest: () -> Unit,
@@ -417,7 +417,7 @@ fun AyahZenDialog(
     dismissText: String = "Close",
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val tokens = AyahZenThemeTokens.colors
+    val tokens = SabrZenThemeTokens.colors
     Dialog(onDismissRequest = onDismissRequest) {
         Surface(
             shape = RoundedCornerShape(20.dp),
@@ -448,7 +448,7 @@ fun AyahZenDialog(
                                 )
                                 Text(
                                     text = subtitle.uppercase(),
-                                    style = AyahZenTypography.dotLabel,
+                                    style = SabrZenTypography.dotLabel,
                                     color = tokens.textMuted
                                 )
                             }
@@ -465,7 +465,7 @@ fun AyahZenDialog(
                         modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
-                            imageVector = AyahZenIcons.Close,
+                            imageVector = SabrZenIcons.Close,
                             contentDescription = "Close dialog",
                             tint = tokens.textMuted
                         )
@@ -477,16 +477,16 @@ fun AyahZenDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)
                 ) {
-                    AyahZenButton(
+                    SabrZenButton(
                         text = dismissText,
                         onClick = onDismissRequest,
-                        style = AyahZenButtonStyle.OUTLINED
+                        style = SabrZenButtonStyle.OUTLINED
                     )
                     if (confirmText != null && onConfirm != null) {
-                        AyahZenButton(
+                        SabrZenButton(
                             text = confirmText,
                             onClick = onConfirm,
-                            style = AyahZenButtonStyle.ACCENT_RED
+                            style = SabrZenButtonStyle.ACCENT_RED
                         )
                     }
                 }
@@ -500,7 +500,7 @@ fun DotMatrixDivider(
     modifier: Modifier = Modifier,
     dotSpacingDp: Dp = 6.dp
 ) {
-    val dotColor = AyahZenThemeTokens.colors.borderSubtle
+    val dotColor = SabrZenThemeTokens.colors.borderSubtle
     Canvas(
         modifier = modifier
             .fillMaxWidth()
@@ -526,7 +526,7 @@ fun DotMatrixBadge(
     modifier: Modifier = Modifier,
     accentRed: Boolean = false
 ) {
-    val tokens = AyahZenThemeTokens.colors
+    val tokens = SabrZenThemeTokens.colors
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(8.dp),
@@ -562,7 +562,7 @@ fun DotMatrixProgressBar(
     modifier: Modifier = Modifier,
     segments: Int = 20
 ) {
-    val tokens = AyahZenThemeTokens.colors
+    val tokens = SabrZenThemeTokens.colors
     val activeColor = tokens.signalRed
     val inactiveColor = tokens.borderSubtle
     val clamped = progress.coerceIn(0f, 1f)
@@ -590,11 +590,11 @@ fun DotMatrixProgressBar(
 }
 
 @Composable
-fun AyahZenLoadingIndicator(
+fun SabrZenLoadingIndicator(
     modifier: Modifier = Modifier,
     label: String = "LOADING"
 ) {
-    val tokens = AyahZenThemeTokens.colors
+    val tokens = SabrZenThemeTokens.colors
     Column(
         modifier = modifier.padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -608,14 +608,14 @@ fun AyahZenLoadingIndicator(
         )
         Text(
             text = label.uppercase(),
-            style = AyahZenTypography.dotLabel,
+            style = SabrZenTypography.dotLabel,
             color = tokens.textMuted
         )
     }
 }
 
 @Composable
-fun AyahZenTextField(
+fun SabrZenTextField(
     value: String,
     onValueChange: (String) -> Unit,
     placeholder: String,
@@ -627,7 +627,7 @@ fun AyahZenTextField(
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     testTag: String? = null
 ) {
-    val tokens = AyahZenThemeTokens.colors
+    val tokens = SabrZenThemeTokens.colors
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,

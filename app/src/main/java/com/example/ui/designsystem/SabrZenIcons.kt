@@ -52,9 +52,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.unit.dp
-import com.example.ui.theme.AyahZenThemeTokens
+import com.example.ui.theme.SabrZenThemeTokens
 
-object AyahZenIcons {
+object SabrZenIcons {
     val Home = Icons.Outlined.Home
     val Quran = Icons.Outlined.Book
     val Qibla = Icons.Outlined.Explore
@@ -98,14 +98,14 @@ object AyahZenIcons {
 }
 
 /**
- * Geometric AyahZen emblem combining interlocking Rub el Hizb squares,
+ * Geometric SabrZen emblem combining interlocking Rub el Hizb squares,
  * an inner crescent arc, and a centered accent dot.
  */
 @Composable
-fun AyahZenLogoMark(
+fun SabrZenLogoMark(
     modifier: Modifier = Modifier,
     lineColor: Color = MaterialTheme.colorScheme.onBackground,
-    accentColor: Color = AyahZenThemeTokens.colors.signalRed,
+    accentColor: Color = SabrZenThemeTokens.colors.signalRed,
     strokeWidthDp: Float = 2f
 ) {
     Canvas(modifier = modifier) {

@@ -375,7 +375,7 @@ class QuranAudioService : MediaSessionService() {
     }
 
     companion object {
-        const val RECITATION_CHANNEL_ID = "ayahzen_quran_recitation"
+        const val RECITATION_CHANNEL_ID = "sabrzen_quran_recitation"
         const val RECITATION_NOTIFICATION_ID = 2001
         const val EXTRA_OPEN_PLAYER = "com.example.audio.EXTRA_OPEN_PLAYER"
         const val ACTION_CYCLE_REPEAT = "com.example.audio.CYCLE_REPEAT"

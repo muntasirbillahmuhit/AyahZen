@@ -53,13 +53,13 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.example.data.AyahZenUiState
+import com.example.data.SabrZenUiState
 import com.example.data.CompassMath
 import com.example.data.LocationHelper
 import com.example.data.PrayerCalculator
 import com.example.ui.designsystem.*
-import com.example.ui.theme.AyahZenThemeTokens
-import com.example.ui.theme.AyahZenTypography
+import com.example.ui.theme.SabrZenThemeTokens
+import com.example.ui.theme.SabrZenTypography
 import com.example.ui.theme.findActivity
 import java.util.Locale
 import kotlin.math.PI
@@ -73,11 +73,11 @@ private val CARDINAL_LABEL_ANGLES = listOf("N" to 0f, "E" to 90f, "S" to 180f, "
 
 @Composable
 fun QiblaScreen(
-    uiState: AyahZenUiState
+    uiState: SabrZenUiState
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val tokens = AyahZenThemeTokens.colors
+    val tokens = SabrZenThemeTokens.colors
 
     val hasCoordinates = uiState.settings.hasCoordinates
     var smoothedMagneticHeading by remember { mutableFloatStateOf(0f) }
@@ -377,7 +377,7 @@ fun QiblaScreen(
             .background(MaterialTheme.colorScheme.background)
             .testTag("qibla_screen")
     ) {
-        AyahZenTopBar(title = "Qibla")
+        SabrZenTopBar(title = "Qibla")
 
         BoxWithConstraints(
             modifier = Modifier
@@ -489,7 +489,7 @@ fun QiblaScreen(
     }
 
     if (showCalibrationDialog) {
-        AyahZenDialog(
+        SabrZenDialog(
             title = "Calibrate Compass",
             subtitle = "IMPROVE ACCURACY",
             onDismissRequest = { showCalibrationDialog = false }
@@ -512,7 +512,7 @@ private fun QiblaStatusRow(
     dotColor: androidx.compose.ui.graphics.Color,
     isAligned: Boolean
 ) {
-    val tokens = AyahZenThemeTokens.colors
+    val tokens = SabrZenThemeTokens.colors
     val animatedDotColor by animateColorAsState(
         targetValue = dotColor,
         animationSpec = tween(durationMillis = 180),
@@ -531,7 +531,7 @@ private fun QiblaStatusRow(
         )
         Text(
             text = text,
-            style = AyahZenTypography.dotLabel.copy(
+            style = SabrZenTypography.dotLabel.copy(
                 fontSize = 11.sp,
                 letterSpacing = 1.4.sp
             ),
@@ -550,7 +550,7 @@ private fun QiblaEssentialReadout(
     distanceText: String,
     isAligned: Boolean
 ) {
-    val tokens = AyahZenThemeTokens.colors
+    val tokens = SabrZenThemeTokens.colors
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -562,7 +562,7 @@ private fun QiblaEssentialReadout(
         ) {
             Text(
                 text = qiblaText,
-                style = AyahZenTypography.dotDisplayMedium.copy(fontSize = 30.sp),
+                style = SabrZenTypography.dotDisplayMedium.copy(fontSize = 30.sp),
                 color = if (isAligned) tokens.signalRed else MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -570,7 +570,7 @@ private fun QiblaEssentialReadout(
             )
             Text(
                 text = "QIBLA",
-                style = AyahZenTypography.dotLabel,
+                style = SabrZenTypography.dotLabel,
                 color = tokens.textMuted
             )
         }
@@ -588,7 +588,7 @@ private fun QiblaEssentialReadout(
             ) {
                 Text(
                     text = compassText,
-                    style = AyahZenTypography.monoLarge.copy(fontSize = 18.sp),
+                    style = SabrZenTypography.monoLarge.copy(fontSize = 18.sp),
                     color = if (isAligned) tokens.signalRed else MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -596,7 +596,7 @@ private fun QiblaEssentialReadout(
                 )
                 Text(
                     text = "COMPASS",
-                    style = AyahZenTypography.dotLabel,
+                    style = SabrZenTypography.dotLabel,
                     color = tokens.textMuted
                 )
             }
@@ -615,7 +615,7 @@ private fun QiblaEssentialReadout(
             ) {
                 Text(
                     text = distanceText,
-                    style = AyahZenTypography.monoLarge.copy(fontSize = 18.sp),
+                    style = SabrZenTypography.monoLarge.copy(fontSize = 18.sp),
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -623,7 +623,7 @@ private fun QiblaEssentialReadout(
                 )
                 Text(
                     text = "DISTANCE",
-                    style = AyahZenTypography.dotLabel,
+                    style = SabrZenTypography.dotLabel,
                     color = tokens.textMuted
                 )
             }
@@ -637,7 +637,7 @@ private fun QiblaFooterNotice(
     needsCalibration: Boolean,
     onOpenCalibration: () -> Unit
 ) {
-    val tokens = AyahZenThemeTokens.colors
+    val tokens = SabrZenThemeTokens.colors
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -686,7 +686,7 @@ private fun QiblaFooterNotice(
                     )
                     Text(
                         text = "CALIBRATE COMPASS",
-                        style = AyahZenTypography.dotLabel.copy(fontSize = 10.sp),
+                        style = SabrZenTypography.dotLabel.copy(fontSize = 10.sp),
                         color = tokens.signalRed,
                         maxLines = 1
                     )
@@ -709,7 +709,7 @@ private fun QiblaCompassDial(
     isAligned: Boolean,
     statusDescription: String
 ) {
-    val tokens = AyahZenThemeTokens.colors
+    val tokens = SabrZenThemeTokens.colors
     val textMeasurer = rememberTextMeasurer()
     val primaryLine = MaterialTheme.colorScheme.onBackground
     val subtleLine = tokens.borderSubtle

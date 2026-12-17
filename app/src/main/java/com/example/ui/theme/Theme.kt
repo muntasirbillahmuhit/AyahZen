@@ -20,76 +20,76 @@ import androidx.core.view.WindowCompat
 import com.example.data.ThemeMode
 
 private val DarkColorScheme = darkColorScheme(
-    primary = AyahZenColors.OffWhite,
-    onPrimary = AyahZenColors.PureBlack,
-    primaryContainer = AyahZenColors.ElevatedCharcoal,
-    onPrimaryContainer = AyahZenColors.OffWhite,
-    secondary = AyahZenColors.SignalRed,
-    onSecondary = AyahZenColors.PureWhite,
-    secondaryContainer = AyahZenColors.SignalRedSoftDark,
-    onSecondaryContainer = AyahZenColors.OffWhite,
-    tertiary = AyahZenColors.ConcreteGray,
-    onTertiary = AyahZenColors.PureBlack,
-    background = AyahZenColors.PureBlack,
-    onBackground = AyahZenColors.OffWhite,
-    surface = AyahZenColors.DeepCharcoal,
-    onSurface = AyahZenColors.OffWhite,
-    surfaceVariant = AyahZenColors.ElevatedCharcoal,
-    onSurfaceVariant = AyahZenColors.ConcreteGray,
-    outline = AyahZenColors.SubtleDarkBorder,
-    outlineVariant = AyahZenColors.StrongDarkBorder,
-    error = AyahZenColors.SignalRed,
-    onError = AyahZenColors.PureWhite
+    primary = SabrZenColors.OffWhite,
+    onPrimary = SabrZenColors.PureBlack,
+    primaryContainer = SabrZenColors.ElevatedCharcoal,
+    onPrimaryContainer = SabrZenColors.OffWhite,
+    secondary = SabrZenColors.SignalRed,
+    onSecondary = SabrZenColors.PureWhite,
+    secondaryContainer = SabrZenColors.SignalRedSoftDark,
+    onSecondaryContainer = SabrZenColors.OffWhite,
+    tertiary = SabrZenColors.ConcreteGray,
+    onTertiary = SabrZenColors.PureBlack,
+    background = SabrZenColors.PureBlack,
+    onBackground = SabrZenColors.OffWhite,
+    surface = SabrZenColors.DeepCharcoal,
+    onSurface = SabrZenColors.OffWhite,
+    surfaceVariant = SabrZenColors.ElevatedCharcoal,
+    onSurfaceVariant = SabrZenColors.ConcreteGray,
+    outline = SabrZenColors.SubtleDarkBorder,
+    outlineVariant = SabrZenColors.StrongDarkBorder,
+    error = SabrZenColors.SignalRed,
+    onError = SabrZenColors.PureWhite
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = AyahZenColors.PureBlack,
-    onPrimary = AyahZenColors.OffWhite,
-    primaryContainer = AyahZenColors.LightSurfaceVariant,
-    onPrimaryContainer = AyahZenColors.PureBlack,
-    secondary = AyahZenColors.SignalRed,
-    onSecondary = AyahZenColors.PureWhite,
-    secondaryContainer = AyahZenColors.SignalRedSoftLight,
-    onSecondaryContainer = AyahZenColors.PureBlack,
-    tertiary = AyahZenColors.MutedGrayLight,
-    onTertiary = AyahZenColors.PureWhite,
-    background = AyahZenColors.OffWhite,
-    onBackground = AyahZenColors.PureBlack,
-    surface = AyahZenColors.PureWhite,
-    onSurface = AyahZenColors.PureBlack,
-    surfaceVariant = AyahZenColors.LightSurfaceVariant,
-    onSurfaceVariant = AyahZenColors.MutedGrayLight,
-    outline = AyahZenColors.SubtleLightBorder,
-    outlineVariant = AyahZenColors.StrongLightBorder,
-    error = AyahZenColors.SignalRed,
-    onError = AyahZenColors.PureWhite
+    primary = SabrZenColors.PureBlack,
+    onPrimary = SabrZenColors.OffWhite,
+    primaryContainer = SabrZenColors.LightSurfaceVariant,
+    onPrimaryContainer = SabrZenColors.PureBlack,
+    secondary = SabrZenColors.SignalRed,
+    onSecondary = SabrZenColors.PureWhite,
+    secondaryContainer = SabrZenColors.SignalRedSoftLight,
+    onSecondaryContainer = SabrZenColors.PureBlack,
+    tertiary = SabrZenColors.MutedGrayLight,
+    onTertiary = SabrZenColors.PureWhite,
+    background = SabrZenColors.OffWhite,
+    onBackground = SabrZenColors.PureBlack,
+    surface = SabrZenColors.PureWhite,
+    onSurface = SabrZenColors.PureBlack,
+    surfaceVariant = SabrZenColors.LightSurfaceVariant,
+    onSurfaceVariant = SabrZenColors.MutedGrayLight,
+    outline = SabrZenColors.SubtleLightBorder,
+    outlineVariant = SabrZenColors.StrongLightBorder,
+    error = SabrZenColors.SignalRed,
+    onError = SabrZenColors.PureWhite
 )
 
-private val DarkExtendedColors = AyahZenExtendedColors(
-    signalRed = AyahZenColors.SignalRed,
-    signalRedContainer = AyahZenColors.SignalRedSoftDark,
-    borderSubtle = AyahZenColors.SubtleDarkBorder,
-    borderStrong = AyahZenColors.StrongDarkBorder,
-    dotGrid = AyahZenColors.ConcreteGray.copy(alpha = 0.24f),
-    textMuted = AyahZenColors.ConcreteGray,
-    surfaceElevated = AyahZenColors.ElevatedCharcoal,
+private val DarkExtendedColors = SabrZenExtendedColors(
+    signalRed = SabrZenColors.SignalRed,
+    signalRedContainer = SabrZenColors.SignalRedSoftDark,
+    borderSubtle = SabrZenColors.SubtleDarkBorder,
+    borderStrong = SabrZenColors.StrongDarkBorder,
+    dotGrid = SabrZenColors.ConcreteGray.copy(alpha = 0.24f),
+    textMuted = SabrZenColors.ConcreteGray,
+    surfaceElevated = SabrZenColors.ElevatedCharcoal,
     isDark = true
 )
 
-private val LightExtendedColors = AyahZenExtendedColors(
-    signalRed = AyahZenColors.SignalRed,
-    signalRedContainer = AyahZenColors.SignalRedSoftLight,
-    borderSubtle = AyahZenColors.SubtleLightBorder,
-    borderStrong = AyahZenColors.StrongLightBorder,
-    dotGrid = AyahZenColors.MutedGrayLight.copy(alpha = 0.20f),
-    textMuted = AyahZenColors.MutedGrayLight,
-    surfaceElevated = AyahZenColors.LightSurfaceVariant,
+private val LightExtendedColors = SabrZenExtendedColors(
+    signalRed = SabrZenColors.SignalRed,
+    signalRedContainer = SabrZenColors.SignalRedSoftLight,
+    borderSubtle = SabrZenColors.SubtleLightBorder,
+    borderStrong = SabrZenColors.StrongLightBorder,
+    dotGrid = SabrZenColors.MutedGrayLight.copy(alpha = 0.20f),
+    textMuted = SabrZenColors.MutedGrayLight,
+    surfaceElevated = SabrZenColors.LightSurfaceVariant,
     isDark = false
 )
 
-val LocalAyahZenColors = staticCompositionLocalOf { DarkExtendedColors }
+val LocalSabrZenColors = staticCompositionLocalOf { DarkExtendedColors }
 
-val AyahZenShapes = Shapes(
+val SabrZenShapes = Shapes(
     extraSmall = RoundedCornerShape(6.dp),
     small = RoundedCornerShape(10.dp),
     medium = RoundedCornerShape(14.dp),
@@ -97,15 +97,15 @@ val AyahZenShapes = Shapes(
     extraLarge = RoundedCornerShape(24.dp)
 )
 
-object AyahZenThemeTokens {
-    val colors: AyahZenExtendedColors
+object SabrZenThemeTokens {
+    val colors: SabrZenExtendedColors
         @Composable
         @ReadOnlyComposable
-        get() = LocalAyahZenColors.current
+        get() = LocalSabrZenColors.current
 }
 
 @Composable
-fun AyahZenTheme(
+fun SabrZenTheme(
     themeMode: ThemeMode = ThemeMode.DARK,
     content: @Composable () -> Unit
 ) {
@@ -117,7 +117,7 @@ fun AyahZenTheme(
 
     val colorScheme = if (isDark) DarkColorScheme else LightColorScheme
     val extendedColors = if (isDark) DarkExtendedColors else LightExtendedColors
-    val typography = AyahZenTypography.materialTypography
+    val typography = SabrZenTypography.materialTypography
 
     val view = LocalView.current
     if (!view.isInEditMode) {
@@ -133,11 +133,11 @@ fun AyahZenTheme(
         }
     }
 
-    CompositionLocalProvider(LocalAyahZenColors provides extendedColors) {
+    CompositionLocalProvider(LocalSabrZenColors provides extendedColors) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = typography,
-            shapes = AyahZenShapes,
+            shapes = SabrZenShapes,
             content = content
         )
     }

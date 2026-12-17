@@ -70,7 +70,7 @@ object LocationHelper {
             TimeUnit.SECONDS,
             LinkedBlockingQueue()
         ) { runnable ->
-            Thread(runnable, "ayahzen-location-io").apply { isDaemon = true }
+            Thread(runnable, "sabrzen-location-io").apply { isDaemon = true }
         }.apply { allowCoreThreadTimeOut(true) }
     }
 

@@ -29,11 +29,11 @@ import com.example.data.Surah
 import com.example.data.TafsirSource
 import com.example.data.TranslationCatalog
 import com.example.data.TranslationEdition
-import com.example.ui.designsystem.AyahZenDialog
-import com.example.ui.designsystem.AyahZenIcons
-import com.example.ui.designsystem.AyahZenTextField
-import com.example.ui.theme.AyahZenThemeTokens
-import com.example.ui.theme.AyahZenTypography
+import com.example.ui.designsystem.SabrZenDialog
+import com.example.ui.designsystem.SabrZenIcons
+import com.example.ui.designsystem.SabrZenTextField
+import com.example.ui.theme.SabrZenThemeTokens
+import com.example.ui.theme.SabrZenTypography
 
 @Composable
 fun TranslatorPickerDialog(
@@ -42,7 +42,7 @@ fun TranslatorPickerDialog(
     onSelectEdition: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val tokens = AyahZenThemeTokens.colors
+    val tokens = SabrZenThemeTokens.colors
     var query by remember { mutableStateOf("") }
     var languageFilter by remember { mutableStateOf("all") }
 
@@ -71,17 +71,17 @@ fun TranslatorPickerDialog(
         }
     }
 
-    AyahZenDialog(
+    SabrZenDialog(
         title = "Translation Source",
         subtitle = "SINGLE TRANSLATION • ${supportedEditions.size} SOURCES",
         onDismissRequest = onDismiss,
         dismissText = "Close"
     ) {
-        AyahZenTextField(
+        SabrZenTextField(
             value = query,
             onValueChange = { query = it },
             placeholder = "Search Bangla or English translator...",
-            leadingIcon = AyahZenIcons.Search,
+            leadingIcon = SabrZenIcons.Search,
             testTag = "translator_search_input"
         )
 
@@ -117,7 +117,7 @@ fun TranslatorPickerDialog(
                     ) {
                         Text(
                             text = label,
-                            style = AyahZenTypography.dotLabel.copy(fontSize = 10.sp),
+                            style = SabrZenTypography.dotLabel.copy(fontSize = 10.sp),
                             color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                         )
                     }
@@ -181,13 +181,13 @@ fun TranslatorPickerDialog(
                             ) {
                                 Text(
                                     text = edition.languageName.uppercase(),
-                                    style = AyahZenTypography.dotLabel.copy(fontSize = 8.sp),
+                                    style = SabrZenTypography.dotLabel.copy(fontSize = 8.sp),
                                     color = if (isSelected) tokens.signalRed else tokens.textMuted
                                 )
                             }
                             Text(
                                 text = if (edition.isBundled) "OFFLINE READY" else "ONLINE",
-                                style = AyahZenTypography.dotLabel.copy(fontSize = 8.sp),
+                                style = SabrZenTypography.dotLabel.copy(fontSize = 8.sp),
                                 color = tokens.textMuted
                             )
                         }
@@ -215,8 +215,8 @@ fun TafsirPickerDialog(
     onSelect: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val tokens = AyahZenThemeTokens.colors
-    AyahZenDialog(
+    val tokens = SabrZenThemeTokens.colors
+    SabrZenDialog(
         title = "Select Tafsir Book",
         subtitle = "AUTHENTIC QURAN EXPLANATION",
         onDismissRequest = onDismiss
@@ -268,7 +268,7 @@ fun TafsirPickerDialog(
                             ) {
                                 Text(
                                     text = source.language.uppercase(),
-                                    style = AyahZenTypography.dotLabel.copy(fontSize = 8.sp),
+                                    style = SabrZenTypography.dotLabel.copy(fontSize = 8.sp),
                                     color = if (source.language == "bn") tokens.signalRed else MaterialTheme.colorScheme.onSurface
                                 )
                             }
@@ -281,7 +281,7 @@ fun TafsirPickerDialog(
                     }
                     if (isSelected) {
                         Icon(
-                            imageVector = AyahZenIcons.Check,
+                            imageVector = SabrZenIcons.Check,
                             contentDescription = "Selected",
                             tint = tokens.signalRed,
                             modifier = Modifier.size(18.dp)
@@ -300,8 +300,8 @@ fun ReciterPickerDialog(
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val tokens = AyahZenThemeTokens.colors
-    AyahZenDialog(
+    val tokens = SabrZenThemeTokens.colors
+    SabrZenDialog(
         title = "Select Qari",
         subtitle = "QURAN RECITER VOICE",
         onDismissRequest = onDismiss
@@ -348,7 +348,7 @@ fun ReciterPickerDialog(
                     }
                     if (isSelected) {
                         Icon(
-                            imageVector = AyahZenIcons.Check,
+                            imageVector = SabrZenIcons.Check,
                             contentDescription = "Selected",
                             tint = tokens.signalRed,
                             modifier = Modifier.size(18.dp)
@@ -367,7 +367,7 @@ fun SurahQuickPickerDialog(
     onSelect: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val tokens = AyahZenThemeTokens.colors
+    val tokens = SabrZenThemeTokens.colors
     var query by remember { mutableStateOf("") }
     val filtered = remember(surahs, query) {
         if (query.isBlank()) surahs
@@ -378,16 +378,16 @@ fun SurahQuickPickerDialog(
         }
     }
 
-    AyahZenDialog(
+    SabrZenDialog(
         title = "Jump to Surah",
         subtitle = "${surahs.size} SURAHS",
         onDismissRequest = onDismiss
     ) {
-        AyahZenTextField(
+        SabrZenTextField(
             value = query,
             onValueChange = { query = it },
             placeholder = "Search Surah...",
-            leadingIcon = AyahZenIcons.Search
+            leadingIcon = SabrZenIcons.Search
         )
         LazyColumn(
             modifier = Modifier
@@ -431,8 +431,8 @@ fun AyahQuickPickerDialog(
     onSelect: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val tokens = AyahZenThemeTokens.colors
-    AyahZenDialog(
+    val tokens = SabrZenThemeTokens.colors
+    SabrZenDialog(
         title = "Select Ayah",
         subtitle = "${surah.englishName.uppercase()} • ${surah.numberOfAyahs} AYAHS",
         onDismissRequest = onDismiss

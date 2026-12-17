@@ -31,18 +31,18 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.data.AyahZenUiState
+import com.example.data.SabrZenUiState
 import com.example.data.UserSettings
-import com.example.ui.designsystem.AyahZenCard
-import com.example.ui.designsystem.AyahZenIcons
-import com.example.ui.designsystem.AyahZenTopBar
-import com.example.ui.theme.AyahZenThemeTokens
-import com.example.ui.theme.AyahZenTypography
+import com.example.ui.designsystem.SabrZenCard
+import com.example.ui.designsystem.SabrZenIcons
+import com.example.ui.designsystem.SabrZenTopBar
+import com.example.ui.theme.SabrZenThemeTokens
+import com.example.ui.theme.SabrZenTypography
 import kotlinx.coroutines.delay
 
 @Composable
 fun SettingsScreen(
-    uiState: AyahZenUiState,
+    uiState: SabrZenUiState,
     onUpdateSettings: (UserSettings) -> Unit,
     onReplayOnboarding: () -> Unit,
     initialCategory: SettingsCategory? = null,
@@ -68,10 +68,10 @@ fun SettingsScreen(
             .background(MaterialTheme.colorScheme.background)
             .testTag("settings_screen")
     ) {
-        AyahZenTopBar(
+        SabrZenTopBar(
             title = selectedCategory?.title ?: "Settings",
             subtitle = selectedCategory?.let { "SETTINGS // ${it.indexLabel}" }
-                ?: "AYAHZEN // CATEGORIES",
+                ?: "SABRZEN // CATEGORIES",
             onBackClick = selectedCategory?.let { { selectedCategory = null } }
         )
 
@@ -135,7 +135,7 @@ fun SettingsScreen(
 private fun SettingsCategoryList(
     onSelectCategory: (SettingsCategory) -> Unit
 ) {
-    val tokens = AyahZenThemeTokens.colors
+    val tokens = SabrZenThemeTokens.colors
     val categories = remember { SettingsCategory.entries }
     LazyColumn(
         modifier = Modifier
@@ -147,7 +147,7 @@ private fun SettingsCategoryList(
         item(key = "settings_module_banner") {
             Text(
                 text = "${categories.size.toString().padStart(2, '0')} // CATEGORIES",
-                style = AyahZenTypography.dotLabel,
+                style = SabrZenTypography.dotLabel,
                 color = tokens.textMuted,
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
             )
@@ -198,8 +198,8 @@ private fun SettingsCategoryCard(
     category: SettingsCategory,
     onClick: () -> Unit
 ) {
-    val tokens = AyahZenThemeTokens.colors
-    AyahZenCard(
+    val tokens = SabrZenThemeTokens.colors
+    SabrZenCard(
         onClick = onClick,
         cornerRadius = 18.dp,
         contentPadding = PaddingValues(16.dp),
@@ -232,7 +232,7 @@ private fun SettingsCategoryCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = category.indexLabel,
-                    style = AyahZenTypography.dotLabel,
+                    style = SabrZenTypography.dotLabel,
                     color = tokens.signalRed
                 )
                 Spacer(modifier = Modifier.height(2.dp))
@@ -262,7 +262,7 @@ private fun SettingsCategoryCard(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = AyahZenIcons.ChevronRight,
+                    imageVector = SabrZenIcons.ChevronRight,
                     contentDescription = "Open ${category.title}",
                     tint = tokens.textMuted,
                     modifier = Modifier.size(18.dp)
