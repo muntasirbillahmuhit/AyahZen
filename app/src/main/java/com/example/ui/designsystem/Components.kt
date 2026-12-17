@@ -35,7 +35,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -50,8 +52,7 @@ import com.example.ui.theme.AyahZenTypography
 enum class AyahZenButtonStyle {
     PRIMARY,
     OUTLINED,
-    ACCENT_RED,
-    GHOST
+    ACCENT_RED
 }
 
 @Composable
@@ -76,12 +77,12 @@ fun AyahZenButton(
     val containerColor = when (style) {
         AyahZenButtonStyle.PRIMARY -> MaterialTheme.colorScheme.primary
         AyahZenButtonStyle.ACCENT_RED -> tokens.signalRed
-        AyahZenButtonStyle.OUTLINED, AyahZenButtonStyle.GHOST -> Color.Transparent
+        AyahZenButtonStyle.OUTLINED -> Color.Transparent
     }
     val contentColor = when (style) {
         AyahZenButtonStyle.PRIMARY -> MaterialTheme.colorScheme.onPrimary
-        AyahZenButtonStyle.ACCENT_RED -> Color.White
-        AyahZenButtonStyle.OUTLINED, AyahZenButtonStyle.GHOST -> MaterialTheme.colorScheme.onBackground
+        AyahZenButtonStyle.ACCENT_RED -> MaterialTheme.colorScheme.onSecondary
+        AyahZenButtonStyle.OUTLINED -> MaterialTheme.colorScheme.onBackground
     }
     val border = when (style) {
         AyahZenButtonStyle.OUTLINED -> BorderStroke(1.dp, tokens.borderStrong)
@@ -145,27 +146,28 @@ fun AyahZenCard(
     }
     val shape = RoundedCornerShape(cornerRadius)
 
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (onClick != null && isPressed) 0.985f else 1f,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "cardScale"
-    )
-
-    Surface(
-        modifier = modifier
+    val interactiveModifier = if (onClick != null) {
+        val interactionSource = remember { MutableInteractionSource() }
+        val isPressed by interactionSource.collectIsPressedAsState()
+        val scale by animateFloatAsState(
+            targetValue = if (isPressed) 0.985f else 1f,
+            animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+            label = "cardScale"
+        )
+        modifier
             .scale(scale)
             .clip(shape)
-            .let {
-                if (onClick != null) {
-                    it.clickable(
-                        interactionSource = interactionSource,
-                        indication = LocalIndication.current,
-                        onClick = onClick
-                    )
-                } else it
-            },
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+                onClick = onClick
+            )
+    } else {
+        modifier.clip(shape)
+    }
+
+    Surface(
+        modifier = interactiveModifier,
         shape = shape,
         color = containerColor,
         border = BorderStroke(1.dp, borderColor),
@@ -320,30 +322,7 @@ fun AyahZenBottomBar(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Box(contentAlignment = Alignment.TopEnd) {
-                        Icon(
-                            imageVector = item.icon,
-                            contentDescription = item.label,
-                            tint = if (isSelected) MaterialTheme.colorScheme.onBackground else tokens.textMuted,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        if (isSelected) {
-                            Box(
-                                modifier = Modifier
-                                    .offset(x = 4.dp, y = (-2).dp)
-                                    .size(6.dp)
-                                    .clip(CircleShape)
-                                    .background(tokens.signalRed)
-                            )
-                        }
-                    }
-                    Text(
-                        text = item.label.uppercase(),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (isSelected) MaterialTheme.colorScheme.onBackground else tokens.textMuted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    AyahZenNavItemContent(item = item, isSelected = isSelected)
                 }
             }
         }
@@ -388,32 +367,44 @@ fun AyahZenNavigationRail(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Box(contentAlignment = Alignment.TopEnd) {
-                        Icon(
-                            imageVector = item.icon,
-                            contentDescription = item.label,
-                            tint = if (isSelected) MaterialTheme.colorScheme.onBackground else tokens.textMuted,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        if (isSelected) {
-                            Box(
-                                modifier = Modifier
-                                    .offset(x = 4.dp, y = (-2).dp)
-                                    .size(6.dp)
-                                    .clip(CircleShape)
-                                    .background(tokens.signalRed)
-                            )
-                        }
-                    }
-                    Text(
-                        text = item.label.uppercase(),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (isSelected) MaterialTheme.colorScheme.onBackground else tokens.textMuted
-                    )
+                    AyahZenNavItemContent(item = item, isSelected = isSelected)
                 }
             }
         }
     }
+}
+
+@Composable
+private fun AyahZenNavItemContent(
+    item: AyahZenNavItem,
+    isSelected: Boolean
+) {
+    val tokens = AyahZenThemeTokens.colors
+    val contentColor = if (isSelected) MaterialTheme.colorScheme.onBackground else tokens.textMuted
+    Box(contentAlignment = Alignment.TopEnd) {
+        Icon(
+            imageVector = item.icon,
+            contentDescription = item.label,
+            tint = contentColor,
+            modifier = Modifier.size(22.dp)
+        )
+        if (isSelected) {
+            Box(
+                modifier = Modifier
+                    .offset(x = 4.dp, y = (-2).dp)
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(tokens.signalRed)
+            )
+        }
+    }
+    Text(
+        text = item.label.uppercase(),
+        style = MaterialTheme.typography.labelSmall,
+        color = contentColor,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+    )
 }
 
 @Composable
@@ -532,8 +523,8 @@ fun DotMatrixDivider(
 @Composable
 fun DotMatrixBadge(
     text: String,
-    accentRed: Boolean = false,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    accentRed: Boolean = false
 ) {
     val tokens = AyahZenThemeTokens.colors
     Surface(
@@ -580,16 +571,19 @@ fun DotMatrixProgressBar(
             .fillMaxWidth()
             .height(10.dp)
     ) {
+        if (segments <= 0) return@Canvas
         val gap = 4.dp.toPx()
         val segWidth = (size.width - gap * (segments - 1)) / segments
         val activeCount = (clamped * segments).toInt()
+        val corner = CornerRadius(2.dp.toPx(), 2.dp.toPx())
+        val segSize = Size(segWidth, size.height - 4.dp.toPx())
         for (i in 0 until segments) {
             val left = i * (segWidth + gap)
             drawRoundRect(
                 color = if (i < activeCount) activeColor else inactiveColor,
                 topLeft = Offset(left, 2.dp.toPx()),
-                size = androidx.compose.ui.geometry.Size(segWidth, size.height - 4.dp.toPx()),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx(), 2.dp.toPx())
+                size = segSize,
+                cornerRadius = corner
             )
         }
     }
@@ -597,8 +591,8 @@ fun DotMatrixProgressBar(
 
 @Composable
 fun AyahZenLoadingIndicator(
-    label: String = "SYNCHRONIZING",
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    label: String = "SYNCHRONIZING"
 ) {
     val tokens = AyahZenThemeTokens.colors
     Column(

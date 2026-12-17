@@ -1,9 +1,7 @@
 package com.example.ui.screens
 
 import android.Manifest
-import android.app.Activity
 import android.content.Context
-import android.content.ContextWrapper
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -60,6 +58,7 @@ import com.example.data.UserSettings
 import com.example.ui.designsystem.*
 import com.example.ui.theme.AyahZenThemeTokens
 import com.example.ui.theme.AyahZenTypography
+import com.example.ui.theme.findActivity
 import java.util.Locale
 import java.util.TimeZone
 import kotlin.math.PI
@@ -68,6 +67,8 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sin
+
+private val CARDINAL_LABEL_ANGLES = listOf("N" to 0f, "E" to 90f, "S" to 180f, "W" to 270f)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -97,7 +98,7 @@ fun QiblaScreen(
     var sensorAccuracy by remember { mutableIntStateOf(SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM) }
     var altitudeMeters by remember { mutableDoubleStateOf(uiState.altitudeMeters) }
 
-    LaunchedEffect(uiState.altitudeMeters) {
+    LaunchedEffect(uiState.altitudeMeters, hasCoordinates) {
         if (uiState.altitudeMeters != 0.0 || !hasCoordinates) {
             altitudeMeters = uiState.altitudeMeters
         }
@@ -117,6 +118,7 @@ fun QiblaScreen(
 
     val latestSettings by rememberUpdatedState(uiState.settings)
     val latestOnGps by rememberUpdatedState(onGpsLocationReceived)
+    val latestOnUpdateSettings by rememberUpdatedState(onUpdateSettings)
 
     fun triggerGpsSync() {
         isFetchingGps = true
@@ -129,7 +131,7 @@ fun QiblaScreen(
                 if (callback != null) {
                     callback(result)
                 } else {
-                    onUpdateSettings(
+                    latestOnUpdateSettings(
                         latestSettings.copy(
                             location = result.label,
                             latitude = result.latitude,
@@ -233,6 +235,7 @@ fun QiblaScreen(
 
             val listener = object : SensorEventListener {
                 override fun onSensorChanged(event: SensorEvent) {
+                    if (event.values.size < 3) return
                     var hasMatrix = false
                     when (event.sensor.type) {
                         Sensor.TYPE_ROTATION_VECTOR,
@@ -476,7 +479,6 @@ fun QiblaScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Directional Guidance & Sensor Status Badges (wraps cleanly on narrow screens)
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
@@ -513,7 +515,6 @@ fun QiblaScreen(
                 }
             }
 
-            // Minimalist Nothing OS Compass Radar
             BoxWithConstraints(
                 modifier = Modifier.fillMaxWidth(),
                 contentAlignment = Alignment.Center
@@ -529,7 +530,7 @@ fun QiblaScreen(
                     fontSize = 12.sp
                 )
                 val measuredCardinals = remember(textMeasurer, cardinalStyle, red, mutedText) {
-                    listOf("N" to 0f, "E" to 90f, "S" to 180f, "W" to 270f).map { (label, angle) ->
+                    CARDINAL_LABEL_ANGLES.map { (label, angle) ->
                         angle to textMeasurer.measure(
                             text = label,
                             style = cardinalStyle.copy(color = if (label == "N") red else mutedText)
@@ -555,7 +556,6 @@ fun QiblaScreen(
                         val center = Offset(size.width / 2f, size.height / 2f)
                         val radius = size.minDimension / 2f
 
-                        // Subtle alignment rim halo when facing Kaaba
                         if (isAligned) {
                             drawCircle(
                                 color = red.copy(alpha = 0.14f),
@@ -565,12 +565,10 @@ fun QiblaScreen(
                             )
                         }
 
-                        // Concentric radar rings
                         drawCircle(color = subtleLine, radius = radius, center = center, style = Stroke(1.dp.toPx()))
                         drawCircle(color = subtleLine, radius = radius * 0.72f, center = center, style = Stroke(1.dp.toPx()))
                         drawCircle(color = subtleLine, radius = radius * 0.38f, center = center, style = Stroke(1.dp.toPx()))
 
-                        // Static top lubber line (device forward index)
                         drawLine(
                             color = if (isAligned) red else primaryLine.copy(alpha = 0.7f),
                             start = Offset(center.x, center.y - radius - 5.dp.toPx()),
@@ -579,7 +577,6 @@ fun QiblaScreen(
                             cap = StrokeCap.Round
                         )
 
-                        // Rotating compass rose (ticks + upright N/E/S/W markers)
                         rotate(animatedDialRotation, pivot = center) {
                             for (deg in 0 until 360 step 5) {
                                 val isMajor = deg % 30 == 0
@@ -622,7 +619,7 @@ fun QiblaScreen(
                             }
                         }
 
-                        // Signal Red Qibla Needle + Kaaba marker (hidden when location is unset so 0° never misleads)
+                        // Hide needle until coordinates exist so 0° never misleads
                         if (hasCoordinates && !isAtKaaba) {
                             rotate(animatedNeedleRotation, pivot = center) {
                                 val tipY = center.y - radius * 0.64f
@@ -642,7 +639,6 @@ fun QiblaScreen(
                                     cap = StrokeCap.Round
                                 )
 
-                                // Kaaba geometric square marker with Kiswah accent stripe
                                 val boxSize = 14.dp.toPx()
                                 val boxLeft = center.x - boxSize / 2f
                                 val boxTop = center.y - radius * 0.85f - boxSize / 2f
@@ -666,7 +662,6 @@ fun QiblaScreen(
                             }
                         }
 
-                        // Center spirit-level bubble ring & pivot
                         val levelRadius = radius * 0.14f
                         drawCircle(
                             color = subtleLine,
@@ -738,7 +733,6 @@ fun QiblaScreen(
                 }
             }
 
-            // Telemetry Grid
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -825,7 +819,6 @@ fun QiblaScreen(
                 }
             }
 
-            // Geolocation & Calibration Card
             AyahZenCard {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -914,17 +907,13 @@ fun QiblaScreen(
 
 @Suppress("DEPRECATION")
 private fun resolveDisplay(context: Context): Display? {
-    var current: Context? = context
-    while (current is ContextWrapper) {
-        val activity = current as? Activity
-        if (activity != null) {
-            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                runCatching { activity.display }.getOrNull()
-            } else {
-                activity.windowManager?.defaultDisplay
-            }
+    val activity = context.findActivity()
+    if (activity != null) {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            runCatching { activity.display }.getOrNull()
+        } else {
+            activity.windowManager?.defaultDisplay
         }
-        current = current.baseContext
     }
     return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
         runCatching { context.display }.getOrNull()

@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -35,6 +36,7 @@ import kotlinx.coroutines.delay
 fun SplashScreen(
     onFinished: () -> Unit
 ) {
+    val latestOnFinished by rememberUpdatedState(onFinished)
     val scale = remember { Animatable(0.84f) }
     val alpha = remember { Animatable(0f) }
     val progress = remember { Animatable(0f) }
@@ -55,7 +57,7 @@ fun SplashScreen(
         scale.animateTo(1f, animationSpec = tween(520, easing = FastOutSlowInEasing))
         progress.animateTo(1f, animationSpec = tween(850, easing = FastOutSlowInEasing))
         delay(180L)
-        onFinished()
+        latestOnFinished()
     }
 
     Box(

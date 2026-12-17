@@ -1,15 +1,14 @@
 package com.example.data
 
 import android.content.Context
-import com.google.gson.Gson
 import com.google.gson.annotations.SerializedName
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import retrofit2.Retrofit
-import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.GET
 import retrofit2.http.Path
 import java.io.InputStreamReader
+import java.util.concurrent.ConcurrentHashMap
 
 private interface AlQuranCloudApi {
     @GET("v1/surah/{number}/en.transliteration")
@@ -54,9 +53,9 @@ private data class BundledAyahDto(
     @SerializedName("en") val en: String
 )
 
-class QuranRepository(private val context: Context) {
-    private val gson = Gson()
-    private val translitCache = mutableMapOf<Int, Map<Int, String>>()
+class QuranRepository(context: Context) {
+    private val appContext = context.applicationContext ?: context
+    private val translitCache = ConcurrentHashMap<Int, Map<Int, String>>()
 
     companion object {
         @Volatile
@@ -65,10 +64,7 @@ class QuranRepository(private val context: Context) {
     }
 
     private val api: AlQuranCloudApi by lazy {
-        Retrofit.Builder()
-            .baseUrl("https://api.alquran.cloud/")
-            .addConverterFactory(GsonConverterFactory.create())
-            .build()
+        NetworkClient.createRetrofit("https://api.alquran.cloud/")
             .create(AlQuranCloudApi::class.java)
     }
 
@@ -78,10 +74,11 @@ class QuranRepository(private val context: Context) {
             cachedFullSurahs?.let { return it }
             val sampleBySurah = IslamicData.sampleSurahs.associateBy { it.number }
             val loaded = runCatching {
-                context.assets.open("quran_full.json").use { raw ->
+                appContext.assets.open("quran_full.json").use { raw ->
                     InputStreamReader(raw, Charsets.UTF_8).use { reader ->
-                        val payload = gson.fromJson(reader, BundledQuranPayload::class.java)
-                        payload.surahs.map { dto ->
+                        val payload: BundledQuranPayload? =
+                            NetworkClient.gson.fromJson(reader, BundledQuranPayload::class.java)
+                        payload?.surahs.orEmpty().map { dto ->
                             val curatedAyahs = sampleBySurah[dto.n]?.ayahs?.associateBy { it.numberInSurah }.orEmpty()
                             Surah(
                                 number = dto.n,
@@ -127,14 +124,19 @@ class QuranRepository(private val context: Context) {
     suspend fun fetchTransliterationForSurah(surahNumber: Int): Map<Int, String> {
         translitCache[surahNumber]?.let { return it }
         return withContext(Dispatchers.IO) {
-            runCatching {
+            try {
                 val resp = api.getSurahTransliteration(surahNumber)
+                if (resp.code != 200) return@withContext emptyMap()
                 val map = resp.data?.ayahs?.associate { it.numberInSurah to it.text }.orEmpty()
                 if (map.isNotEmpty()) {
                     translitCache[surahNumber] = map
                 }
                 map
-            }.getOrDefault(emptyMap())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                emptyMap()
+            }
         }
     }
 }

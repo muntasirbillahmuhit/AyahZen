@@ -29,6 +29,17 @@ private data class ToolHubEntry(
     val accentRed: Boolean = false
 )
 
+private val TOOL_ENTRIES by lazy {
+    listOf(
+        ToolHubEntry("hadith", "01", "Hadith Collections", "Sahih al-Bukhari, Muslim, Nawawi & Riyad as-Salihin", AyahZenIcons.Hadith),
+        ToolHubEntry("duas", "02", "Daily Duas", "20+ authentic supplications with references & virtues", AyahZenIcons.Dua),
+        ToolHubEntry("names", "03", "99 Names of Allah", "Complete Asma ul Husna with meanings & reflections", AyahZenIcons.Names),
+        ToolHubEntry("tasbeeh", "04", "Digital Tasbeeh", "Haptic geometric dhikr ring with custom targets", AyahZenIcons.Tasbeeh, accentRed = true),
+        ToolHubEntry("tracker", "05", "Prayer Tracker", "Log 5 daily obligatory prayers and build streaks", AyahZenIcons.Tracker),
+        ToolHubEntry("calculator", "06", "Zakat Calculator", "Nisab-aware 2.5% annual charity breakdown", AyahZenIcons.Zakat)
+    )
+}
+
 @Composable
 fun ToolsScreen(
     uiState: AyahZenUiState,
@@ -54,16 +65,7 @@ fun ToolsScreen(
         }
     }
 
-    val toolEntries = remember {
-        listOf(
-            ToolHubEntry("hadith", "01", "Hadith Collections", "Sahih al-Bukhari, Muslim, Nawawi & Riyad as-Salihin", AyahZenIcons.Hadith),
-            ToolHubEntry("duas", "02", "Daily Duas", "20+ authentic supplications with references & virtues", AyahZenIcons.Dua),
-            ToolHubEntry("names", "03", "99 Names of Allah", "Complete Asma ul Husna with meanings & reflections", AyahZenIcons.Names),
-            ToolHubEntry("tasbeeh", "04", "Digital Tasbeeh", "Haptic geometric dhikr ring with custom targets", AyahZenIcons.Tasbeeh, accentRed = true),
-            ToolHubEntry("tracker", "05", "Prayer Tracker", "Log 5 daily obligatory prayers and build streaks", AyahZenIcons.Tracker),
-            ToolHubEntry("calculator", "06", "Zakat Calculator", "Nisab-aware 2.5% annual charity breakdown", AyahZenIcons.Zakat)
-        )
-    }
+    val toolEntries = TOOL_ENTRIES
 
     Column(
         modifier = Modifier
@@ -204,7 +206,10 @@ fun ToolsScreen(
                     .heightIn(max = 300.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                items(IslamicData.islamicEvents) { event ->
+                items(
+                    IslamicData.islamicEvents,
+                    key = { "${it.hijriDate}_${it.title}" }
+                ) { event ->
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),

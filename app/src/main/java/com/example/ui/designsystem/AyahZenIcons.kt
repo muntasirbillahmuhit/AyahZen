@@ -5,6 +5,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.Bookmark
@@ -14,30 +15,24 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DarkMode
-import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.DownloadDone
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.FormatSize
-import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Policy
 import androidx.compose.material.icons.outlined.RecordVoiceOver
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Repeat
@@ -46,11 +41,9 @@ import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.SkipNext
 import androidx.compose.material.icons.outlined.SkipPrevious
 import androidx.compose.material.icons.outlined.Timer
-import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -76,7 +69,7 @@ object AyahZenIcons {
     val Search = Icons.Outlined.Search
     val Location = Icons.Outlined.LocationOn
     val Gps = Icons.Outlined.MyLocation
-    val Hadith = Icons.Outlined.MenuBook
+    val Hadith = Icons.AutoMirrored.Outlined.MenuBook
     val Dua = Icons.Outlined.FavoriteBorder
     val Names = Icons.Outlined.AutoAwesome
     val Tasbeeh = Icons.Outlined.Timer
@@ -94,14 +87,9 @@ object AyahZenIcons {
     val Light = Icons.Outlined.LightMode
     val Palette = Icons.Outlined.Palette
     val Language = Icons.Outlined.Language
-    val Translate = Icons.Outlined.Translate
-    val Shield = Icons.Outlined.Shield
     val Info = Icons.Outlined.Info
-    val FormatSize = Icons.Outlined.FormatSize
-    val Policy = Icons.Outlined.Policy
     val Description = Icons.Outlined.Description
     val Restart = Icons.Outlined.RestartAlt
-    val Delete = Icons.Outlined.DeleteOutline
     val Play = Icons.Outlined.PlayArrow
     val Pause = Icons.Outlined.Pause
     val SkipNext = Icons.Outlined.SkipNext
@@ -112,14 +100,12 @@ object AyahZenIcons {
     val DownloadDone = Icons.Outlined.DownloadDone
     val Reciter = Icons.Outlined.RecordVoiceOver
     val Headphones = Icons.Outlined.Headphones
-    val Equalizer = Icons.Outlined.GraphicEq
     val ChevronDown = Icons.Outlined.KeyboardArrowDown
-    val ChevronUp = Icons.Outlined.KeyboardArrowUp
 }
 
 /**
- * Geometric Nothing OS-inspired AyahZen emblem:
- * Dual interlocking Rub el Hizb squares, precision crescent arc, and Signal Red focal dot.
+ * Geometric AyahZen emblem combining interlocking Rub el Hizb squares,
+ * an inner crescent arc, and a centered accent dot.
  */
 @Composable
 fun AyahZenLogoMark(
@@ -135,14 +121,12 @@ fun AyahZenLogoMark(
         val topLeft = Offset((size.width - squareSide) / 2f, (size.height - squareSide) / 2f)
         val center = Offset(size.width / 2f, size.height / 2f)
 
-        // First square
         drawRect(
             color = lineColor,
             topLeft = topLeft,
             size = Size(squareSide, squareSide),
             style = Stroke(width = strokePx)
         )
-        // Rotated 45-degree second square (Rub el Hizb octagram)
         rotate(45f, pivot = center) {
             drawRect(
                 color = lineColor,
@@ -151,7 +135,6 @@ fun AyahZenLogoMark(
                 style = Stroke(width = strokePx)
             )
         }
-        // Inner crescent arc
         val arcDiameter = dim * 0.34f
         drawArc(
             color = lineColor,
@@ -162,7 +145,6 @@ fun AyahZenLogoMark(
             size = Size(arcDiameter, arcDiameter),
             style = Stroke(width = strokePx, cap = StrokeCap.Round)
         )
-        // Signal Red dot pulse in center
         drawCircle(
             color = accentColor,
             radius = dim * 0.055f,

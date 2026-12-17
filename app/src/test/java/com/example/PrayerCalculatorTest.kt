@@ -653,4 +653,15 @@ class PrayerCalculatorTest {
         assertEquals("Maghrib", PrayerCalculator.getCurrentPrayerName(times, localDate("Asia/Dhaka", 2026, Calendar.DECEMBER, 15, 18, 0)))
         assertEquals("Isha", PrayerCalculator.getCurrentPrayerName(times, localDate("Asia/Dhaka", 2026, Calendar.DECEMBER, 15, 21, 0)))
     }
+
+    @Test
+    fun `relative qibla delta wraps multi-turn headings into minus 180 to 180 range`() {
+        assertEquals(-10f, CompassMath.relativeQiblaDelta(qiblaBearing = 0f, trueHeading = 730f), 0.01f)
+        assertEquals(10f, CompassMath.relativeQiblaDelta(qiblaBearing = 0f, trueHeading = -730f), 0.01f)
+        assertEquals(20f, CompassMath.relativeQiblaDelta(qiblaBearing = 10f, trueHeading = 710f), 0.01f)
+        for (heading in -1080..1080 step 17) {
+            val delta = CompassMath.relativeQiblaDelta(qiblaBearing = 135f, trueHeading = heading.toFloat())
+            assertTrue("Delta $delta out of bounds for heading $heading", delta in -180f..180f)
+        }
+    }
 }

@@ -98,7 +98,6 @@ internal fun DailyPrayerScheduleDialog(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Day switcher bar
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -169,7 +168,6 @@ internal fun DailyPrayerScheduleDialog(
                 }
             }
 
-            // Location, timezone & refresh control
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -216,7 +214,6 @@ internal fun DailyPrayerScheduleDialog(
                 }
             }
 
-            // Source & high-latitude badges
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -248,7 +245,6 @@ internal fun DailyPrayerScheduleDialog(
                 )
             }
 
-            // Core 6 times
             val allTimes = listOf(
                 "Fajr" to prayerTimes.fajr,
                 "Sunrise" to prayerTimes.sunrise,
@@ -321,7 +317,6 @@ internal fun DailyPrayerScheduleDialog(
                 }
             }
 
-            // Extended fasting and night markers
             val extraTimes = listOf(
                 "Imsak" to prayerTimes.imsak,
                 "First Third of Night" to prayerTimes.firstThird,

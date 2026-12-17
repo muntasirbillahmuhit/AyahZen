@@ -21,7 +21,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -143,7 +142,7 @@ fun QuranMiniPlayer(
                         Icon(
                             imageVector = if (recitationState.isPlaying) AyahZenIcons.Pause else AyahZenIcons.Play,
                             contentDescription = if (recitationState.isPlaying) "Pause" else "Play",
-                            tint = Color.White,
+                            tint = MaterialTheme.colorScheme.onSecondary,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -228,7 +227,7 @@ fun QuranFullPlayerOverlay(
         }
 
         var isScrubbing by remember { mutableStateOf(false) }
-        var scrubPositionMs by remember { mutableStateOf(0L) }
+        var scrubPositionMs by remember { mutableLongStateOf(0L) }
         val displayedPositionMs = if (isScrubbing) scrubPositionMs else recitationState.positionMs
         val durationMs = recitationState.durationMs.coerceAtLeast(1L)
 
@@ -249,7 +248,6 @@ fun QuranFullPlayerOverlay(
                         .windowInsetsPadding(WindowInsets.safeDrawing)
                         .padding(horizontal = 20.dp, vertical = 8.dp)
                 ) {
-                    // Minimal Top Bar
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
@@ -323,7 +321,6 @@ fun QuranFullPlayerOverlay(
                         }
                     }
 
-                    // Spacious, Flat Reading Area (Active Ayah + Synchronized Translations)
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -331,7 +328,6 @@ fun QuranFullPlayerOverlay(
                             .verticalScroll(readingScrollState)
                             .padding(top = 12.dp, bottom = 16.dp)
                     ) {
-                        // Active Ayah Block
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -365,7 +361,7 @@ fun QuranFullPlayerOverlay(
                                     ) {
                                         Row(
                                             modifier = Modifier
-                                                .defaultMinSize(minHeight = 48.dp)
+                                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                                 .clip(RoundedCornerShape(8.dp))
                                                 .clickable(role = Role.Button) { showAyahPicker = true }
                                                 .padding(end = 8.dp)
@@ -423,7 +419,6 @@ fun QuranFullPlayerOverlay(
 
                         HorizontalDivider(color = tokens.borderSubtle, thickness = 1.dp)
 
-                        // Single Synchronized Translation (no Tafsir in player)
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -467,7 +462,7 @@ fun QuranFullPlayerOverlay(
 
                                 Box(
                                     modifier = Modifier
-                                        .defaultMinSize(minHeight = 48.dp)
+                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                         .clip(RoundedCornerShape(8.dp))
                                         .clickable(role = Role.Button) { showTranslatorDialog = true }
                                         .padding(horizontal = 6.dp)
@@ -512,7 +507,6 @@ fun QuranFullPlayerOverlay(
                         }
                     }
 
-                    // Clean Fixed Bottom Transport
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -554,7 +548,7 @@ fun QuranFullPlayerOverlay(
                             )
                             Box(
                                 modifier = Modifier
-                                    .defaultMinSize(minHeight = 48.dp)
+                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                     .clip(RoundedCornerShape(8.dp))
                                     .clickable(
                                         enabled = recitationState.repeatMode == RecitationRepeatMode.OFF,
@@ -655,14 +649,14 @@ fun QuranFullPlayerOverlay(
                                 if (recitationState.isBuffering) {
                                     CircularProgressIndicator(
                                         modifier = Modifier.size(24.dp),
-                                        color = Color.White,
+                                        color = MaterialTheme.colorScheme.onSecondary,
                                         strokeWidth = 2.5.dp
                                     )
                                 } else {
                                     Icon(
                                         imageVector = if (recitationState.isPlaying) AyahZenIcons.Pause else AyahZenIcons.Play,
                                         contentDescription = if (recitationState.isPlaying) "Pause" else "Play",
-                                        tint = Color.White,
+                                        tint = MaterialTheme.colorScheme.onSecondary,
                                         modifier = Modifier.size(30.dp)
                                     )
                                 }
@@ -828,7 +822,8 @@ private fun fallbackBundledTranslation(
         author = edition.author,
         language = edition.language,
         text = text,
-        languageName = edition.languageName
+        languageName = edition.languageName,
+        isRtl = edition.isRtl
     )
 }
 

@@ -43,6 +43,14 @@ import com.example.ui.theme.AyahZenTypography
 import java.util.Calendar
 import kotlin.math.roundToInt
 
+private val PRAYER_ARABIC_NAMES = mapOf(
+    "Fajr" to "الفجر",
+    "Dhuhr" to "الظهر",
+    "Asr" to "العصر",
+    "Maghrib" to "المغرب",
+    "Isha" to "العشاء"
+)
+
 @Composable
 fun HomeScreen(
     uiState: AyahZenUiState,
@@ -54,7 +62,8 @@ fun HomeScreen(
     onRefreshPrayerTimes: () -> Unit = {},
     scheduleDayState: PrayerScheduleDayState? = null,
     onSelectScheduleDayOffset: (Int) -> Unit = {},
-    onRefreshScheduleDay: (Int) -> Unit = {}
+    onRefreshScheduleDay: (Int) -> Unit = {},
+    surahCount: Int = IslamicData.sampleSurahs.size
 ) {
     val context = LocalContext.current
     val tokens = AyahZenThemeTokens.colors
@@ -88,8 +97,9 @@ fun HomeScreen(
         }
     }
 
-    // Daily rotating Ayah & Hadith anchored to day-of-year so it stays deterministic per day
-    val dayOfYear = remember { Calendar.getInstance().get(Calendar.DAY_OF_YEAR) }
+    val dayOfYear = remember(uiState.gregorianDateText) {
+        Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
+    }
     val featuredAyah = remember(dayOfYear) {
         val fatihah = IslamicData.sampleSurahs.first()
         val ayahs = fatihah.ayahs
@@ -107,7 +117,6 @@ fun HomeScreen(
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // 1. OS Header Bar
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -115,6 +124,7 @@ fun HomeScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
+                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
@@ -171,7 +181,6 @@ fun HomeScreen(
             }
         }
 
-        // 2. Minimalist Digital Clock + Dates + Location Card
         item {
             AyahZenCard(
                 cornerRadius = 20.dp,
@@ -250,17 +259,18 @@ fun HomeScreen(
                         }
                     }
                 }
-                if (!gpsHint.isNullOrBlank() && !uiState.settings.hasCoordinates) {
-                    Text(
-                        text = gpsHint!!,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = tokens.signalRed
-                    )
+                if (!uiState.settings.hasCoordinates) {
+                    gpsHint?.takeIf { it.isNotBlank() }?.let { hint ->
+                        Text(
+                            text = hint,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = tokens.signalRed
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(2.dp))
 
-                // Large Minimalist Digital Clock
                 Row(
                     verticalAlignment = Alignment.Bottom,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -288,7 +298,6 @@ fun HomeScreen(
                 DotMatrixDivider()
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Islamic Hijri Date & Gregorian Date
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -330,7 +339,6 @@ fun HomeScreen(
             }
         }
 
-        // 3. Next Prayer Countdown Hero Card
         item {
             AyahZenCard(
                 highlighted = true,
@@ -403,7 +411,6 @@ fun HomeScreen(
             }
         }
 
-        // 4. Five Daily Prayer Times Grid
         item {
             AyahZenCard(
                 cornerRadius = 18.dp,
@@ -446,20 +453,13 @@ fun HomeScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    val arabicNames = mapOf(
-                        "Fajr" to "الفجر",
-                        "Dhuhr" to "الظهر",
-                        "Asr" to "العصر",
-                        "Maghrib" to "المغرب",
-                        "Isha" to "العشاء"
-                    )
                     prayers.forEach { (name, time) ->
                         val isNext = uiState.nextPrayer.name.equals(name, ignoreCase = true)
                         val isCurrent = !isNext && uiState.currentPrayerName.equals(name, ignoreCase = true)
                         val isCompleted = uiState.prayerChecked[name] == true
                         PrayerMatrixCell(
                             name = name,
-                            arabicLabel = if (uiState.settings.arabicLabelsEnabled) arabicNames[name] else null,
+                            arabicLabel = if (uiState.settings.arabicLabelsEnabled) PRAYER_ARABIC_NAMES[name] else null,
                             time = time,
                             isNext = isNext,
                             isCurrent = isCurrent,
@@ -551,7 +551,6 @@ fun HomeScreen(
             }
         }
 
-        // 5. Daily Worship Progress Bar
         item {
             AyahZenCard(
                 onClick = { onNavigateTab("tracker") },
@@ -587,7 +586,6 @@ fun HomeScreen(
             }
         }
 
-        // 6. Asymmetric Quick-Access Bento Grid
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
@@ -603,7 +601,7 @@ fun HomeScreen(
                     BentoToolTile(
                         index = "01",
                         title = "Al-Quran",
-                        subtitle = "9 Surahs",
+                        subtitle = "$surahCount Surahs",
                         icon = AyahZenIcons.Quran,
                         modifier = Modifier.weight(1.15f),
                         testTag = "tile_quran",
@@ -700,7 +698,6 @@ fun HomeScreen(
             }
         }
 
-        // 7. Daily Quran Verse
         item {
             val (ayah, surah) = featuredAyah
             AyahZenCard(
@@ -739,7 +736,6 @@ fun HomeScreen(
             }
         }
 
-        // 8. Daily Hadith
         item {
             AyahZenCard(
                 onClick = { onNavigateTab("hadith") },
@@ -787,7 +783,6 @@ fun HomeScreen(
         }
     }
 
-    // Full Prayer Schedule Dialog
     if (showFullScheduleDialog) {
         val activeSchedule = scheduleDayState ?: PrayerScheduleDayState(
             dayOffset = 0,
@@ -820,10 +815,10 @@ private fun PrayerMatrixCell(
     arabicLabel: String?,
     time: String,
     isNext: Boolean,
-    isCurrent: Boolean = false,
     isCompleted: Boolean,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    onClick: () -> Unit
+    isCurrent: Boolean = false
 ) {
     val tokens = AyahZenThemeTokens.colors
     val compactTime = time.replace(" AM", "a").replace(" PM", "p")

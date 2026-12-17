@@ -271,19 +271,16 @@ object TranslationCatalog {
 
     const val defaultKey: String = "sahih"
 
-    val defaultSelectedKeys: Set<String> = linkedSetOf(defaultKey)
+    private val editionsByKey: Map<String, TranslationEdition> = editions.associateBy { it.key }
 
-    val validKeys: Set<String> = editions.mapTo(linkedSetOf()) { it.key }
+    private val defaultEdition: TranslationEdition = editionsByKey.getValue(defaultKey)
 
-    fun findByKey(key: String): TranslationEdition? = editions.firstOrNull { it.key == key }
+    val validKeys: Set<String> = editionsByKey.keys
+
+    fun findByKey(key: String): TranslationEdition? = editionsByKey[key]
 
     fun resolveSingle(key: String?): TranslationEdition =
-        editions.firstOrNull { it.key == key } ?: editions.first { it.key == defaultKey }
-
-    fun resolveSelected(keys: Set<String>): List<TranslationEdition> {
-        val matched = editions.firstOrNull { it.key in keys } ?: resolveSingle(defaultKey)
-        return listOf(matched)
-    }
+        key?.let(editionsByKey::get) ?: defaultEdition
 
     fun displayLabel(edition: TranslationEdition): String =
         "${edition.author} (${edition.languageName})"
@@ -303,7 +300,6 @@ data class AyahTranslationsState(
     val ayahNumberInSurah: Int = 1,
     val selectedKey: String = TranslationCatalog.defaultKey,
     val items: List<AyahTranslationItem> = emptyList(),
-    val selectedKeys: Set<String> = setOf(selectedKey),
     val isLoading: Boolean = false,
     val unavailableKeys: Set<String> = emptySet()
 ) {

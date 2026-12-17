@@ -23,7 +23,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -42,6 +41,8 @@ import com.example.ui.designsystem.*
 import com.example.ui.theme.AyahZenThemeTokens
 import com.example.ui.theme.AyahZenTypography
 import java.util.Locale
+
+private val TASBEEH_TARGETS = listOf(33, 99, 100, 1000)
 
 @Composable
 fun HadithCollectionView() {
@@ -405,7 +406,6 @@ fun DigitalTasbeehView(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        // Phrase Chips
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(IslamicData.tasbeehPhrases.size) { index ->
                 val p = IslamicData.tasbeehPhrases[index]
@@ -417,7 +417,6 @@ fun DigitalTasbeehView(
             }
         }
 
-        // Arabic & Meaning Card
         AyahZenCard {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -442,7 +441,6 @@ fun DigitalTasbeehView(
             }
         }
 
-        // Interactive Circular Dot-Matrix Counter Ring
         val borderCol = tokens.borderSubtle
         val signalRed = tokens.signalRed
         Box(
@@ -490,17 +488,16 @@ fun DigitalTasbeehView(
             }
         }
 
-        // Target Selector
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            listOf(33, 99, 100, 1000).forEach { targetVal ->
+            TASBEEH_TARGETS.forEach { targetVal ->
                 val isSelected = uiState.tasbeehTarget == targetVal
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .defaultMinSize(minHeight = 44.dp)
+                        .defaultMinSize(minHeight = 48.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(
                             if (isSelected) MaterialTheme.colorScheme.primary
@@ -663,7 +660,7 @@ fun PrayerTrackerView(
                                 Icon(
                                     imageVector = AyahZenIcons.Check,
                                     contentDescription = "$name completed",
-                                    tint = androidx.compose.ui.graphics.Color.White,
+                                    tint = MaterialTheme.colorScheme.onSecondary,
                                     modifier = Modifier.size(16.dp)
                                 )
                             }

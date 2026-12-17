@@ -24,7 +24,8 @@ import androidx.core.content.ContextCompat
 import java.util.Locale
 import java.util.TimeZone
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.Executors
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
@@ -62,9 +63,15 @@ object LocationHelper {
 
     private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
     private val ioExecutor by lazy {
-        Executors.newCachedThreadPool { runnable ->
+        ThreadPoolExecutor(
+            3,
+            3,
+            60L,
+            TimeUnit.SECONDS,
+            LinkedBlockingQueue()
+        ) { runnable ->
             Thread(runnable, "ayahzen-location-io").apply { isDaemon = true }
-        }
+        }.apply { allowCoreThreadTimeOut(true) }
     }
 
     fun hasFineLocationPermission(context: Context): Boolean {
@@ -150,7 +157,7 @@ object LocationHelper {
                                 requestProvider(index + 1)
                             }
                         }
-                    } catch (_: Throwable) {
+                    } catch (_: Exception) {
                         mainHandler.removeCallbacks(timeoutRunnable)
                         requestProvider(index + 1)
                     }
@@ -337,14 +344,18 @@ object LocationHelper {
     }
 
     @Suppress("DEPRECATION")
-    private fun geocodeByName(context: Context, query: String): Address? {
+    private inline fun geocodeFirst(
+        context: Context,
+        asyncCall: (Geocoder, Geocoder.GeocodeListener) -> Unit,
+        legacyCall: (Geocoder) -> List<Address>?
+    ): Address? {
         if (!runCatching { Geocoder.isPresent() }.getOrDefault(false)) return null
         return runCatching {
             val geocoder = Geocoder(context, Locale.US)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 val ref = AtomicReference<Address?>(null)
                 val latch = CountDownLatch(1)
-                geocoder.getFromLocationName(query, 1, object : Geocoder.GeocodeListener {
+                asyncCall(geocoder, object : Geocoder.GeocodeListener {
                     override fun onGeocode(addresses: MutableList<Address>) {
                         ref.set(addresses.firstOrNull())
                         latch.countDown()
@@ -357,36 +368,32 @@ object LocationHelper {
                 latch.await(GEOCODER_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                 ref.get()
             } else {
-                geocoder.getFromLocationName(query, 1)?.firstOrNull()
+                legacyCall(geocoder)?.firstOrNull()
             }
         }.getOrNull()
     }
 
     @Suppress("DEPRECATION")
-    private fun geocodeByCoordinates(context: Context, lat: Double, lng: Double): Address? {
-        if (!runCatching { Geocoder.isPresent() }.getOrDefault(false)) return null
-        return runCatching {
-            val geocoder = Geocoder(context, Locale.US)
+    private fun geocodeByName(context: Context, query: String): Address? = geocodeFirst(
+        context = context,
+        asyncCall = { geocoder, listener ->
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                val ref = AtomicReference<Address?>(null)
-                val latch = CountDownLatch(1)
-                geocoder.getFromLocation(lat, lng, 1, object : Geocoder.GeocodeListener {
-                    override fun onGeocode(addresses: MutableList<Address>) {
-                        ref.set(addresses.firstOrNull())
-                        latch.countDown()
-                    }
-
-                    override fun onError(errorMessage: String?) {
-                        latch.countDown()
-                    }
-                })
-                latch.await(GEOCODER_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-                ref.get()
-            } else {
-                geocoder.getFromLocation(lat, lng, 1)?.firstOrNull()
+                geocoder.getFromLocationName(query, 1, listener)
             }
-        }.getOrNull()
-    }
+        },
+        legacyCall = { it.getFromLocationName(query, 1) }
+    )
+
+    @Suppress("DEPRECATION")
+    private fun geocodeByCoordinates(context: Context, lat: Double, lng: Double): Address? = geocodeFirst(
+        context = context,
+        asyncCall = { geocoder, listener ->
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                geocoder.getFromLocation(lat, lng, 1, listener)
+            }
+        },
+        legacyCall = { it.getFromLocation(lat, lng, 1) }
+    )
 
     /**
      * Suggests the closest valid IANA timezone for a coordinate pair, preferring country-matched
@@ -446,13 +453,15 @@ object LocationHelper {
         else -> id
     }
 
-    fun getSelectableTimeZones(): List<String> {
-        return TimeZone.getAvailableIDs()
+    private val cachedSelectableTimeZones: List<String> by lazy {
+        TimeZone.getAvailableIDs()
             .filter { isCanonicalZoneId(it) }
             .map { normalizeTimeZoneId(it) }
             .distinct()
             .sorted()
     }
+
+    fun getSelectableTimeZones(): List<String> = cachedSelectableTimeZones
 
     private fun isCanonicalZoneId(id: String): Boolean {
         if (!id.contains('/')) return false
@@ -657,7 +666,7 @@ object CompassMath {
      * Positive = turn right (clockwise), Negative = turn left (counter-clockwise).
      */
     fun relativeQiblaDelta(qiblaBearing: Float, trueHeading: Float): Float {
-        return ((qiblaBearing - trueHeading) + 540f) % 360f - 180f
+        return ((((qiblaBearing - trueHeading) % 360f) + 540f) % 360f) - 180f
     }
 
     /**

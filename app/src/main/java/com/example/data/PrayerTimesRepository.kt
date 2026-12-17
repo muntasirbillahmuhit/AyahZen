@@ -1,19 +1,15 @@
 package com.example.data
 
 import android.content.Context
-import com.google.gson.Gson
 import com.google.gson.annotations.SerializedName
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
-import retrofit2.Retrofit
-import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.GET
 import retrofit2.http.Path
 import retrofit2.http.Query
-import java.text.SimpleDateFormat
+import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
@@ -130,11 +126,16 @@ data class PrayerQueryParams(
 
 object AladhanMapper {
     private val TIME_REGEX = Regex("(\\d{1,2}):(\\d{2})")
+    private val PATH_DATE_FORMATTER = DateTimeFormatter.ofPattern("dd-MM-yyyy", Locale.US)
+    private val WEEKDAY_FORMATTER = DateTimeFormatter.ofPattern("EEEE", Locale.US)
+    private val DISPLAY_DATE_FORMATTER = DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", Locale.US)
     private const val HIGH_LAT_THRESHOLD = 48.0
 
-    fun methodIdFor(calculationMethod: String): Int {
-        val spec = PrayerCalculator.resolveCalculationMethod(calculationMethod)
-        return when (spec.displayName) {
+    fun methodIdFor(calculationMethod: String): Int =
+        methodIdFor(PrayerCalculator.resolveCalculationMethod(calculationMethod))
+
+    private fun methodIdFor(spec: CalculationMethodSpec): Int =
+        when (spec.displayName) {
             "Karachi" -> 1
             "ISNA" -> 2
             "Muslim World League" -> 3
@@ -149,7 +150,6 @@ object AladhanMapper {
             "Dubai" -> 16
             else -> 3
         }
-    }
 
     fun schoolFor(madhab: String): Int {
         return if (madhab.equals("Hanafi", ignoreCase = true)) 1 else 0
@@ -168,11 +168,8 @@ object AladhanMapper {
         return if (spec.jafariMidnight) 1 else 0
     }
 
-    fun formatDatePath(date: Date, timeZone: TimeZone): String {
-        return SimpleDateFormat("dd-MM-yyyy", Locale.US)
-            .apply { this.timeZone = timeZone }
-            .format(date)
-    }
+    fun formatDatePath(date: Date, timeZone: TimeZone): String =
+        date.toInstant().atZone(timeZone.toZoneId()).format(PATH_DATE_FORMATTER)
 
     fun extractHHmm(raw: String?): String? {
         if (raw.isNullOrBlank()) return null
@@ -206,10 +203,10 @@ object AladhanMapper {
         val tz = TimeZone.getTimeZone(tzId)
         val dateStr = formatDatePath(date, tz)
         val spec = PrayerCalculator.resolveCalculationMethod(settings.calculationMethod)
-        val methodId = methodIdFor(settings.calculationMethod)
+        val methodId = methodIdFor(spec)
         val school = schoolFor(settings.madhab)
         val latAdj = latitudeAdjustmentFor(settings.highLatitudeRule)
-        val midnightMode = midnightModeFor(settings.calculationMethod)
+        val midnightMode = if (spec.jafariMidnight) 1 else 0
         val key = cacheKey(
             dateDdMmYyyy = dateStr,
             latitude = settings.latitude,
@@ -291,7 +288,7 @@ object AladhanMapper {
         val month = cached.hijriMonth ?: return null
         val year = cached.hijriYear ?: return null
         val dayName = cached.hijriWeekdayEn.ifBlank {
-            SimpleDateFormat("EEEE", Locale.US).apply { this.timeZone = timeZone }.format(fallbackDate)
+            fallbackDate.toInstant().atZone(timeZone.toZoneId()).format(WEEKDAY_FORMATTER)
         }
         return PrayerCalculator.buildHijriDateInfo(
             day = day,
@@ -319,9 +316,7 @@ object AladhanMapper {
         val tzId = displayTimezoneOverride?.takeIf { it.isNotBlank() }
             ?: cached.timezone.ifBlank { settings.timezone.ifBlank { TimeZone.getDefault().id } }
         val tz = TimeZone.getTimeZone(tzId)
-        val dateText = SimpleDateFormat("EEE, MMM d, yyyy", Locale.US)
-            .apply { this.timeZone = tz }
-            .format(date)
+        val dateText = date.toInstant().atZone(tz.toZoneId()).format(DISPLAY_DATE_FORMATTER)
         val hijri = toHijriDateInfo(cached, date, tz)
             ?: PrayerCalculator.gregorianToHijri(date, timeZone = tz)
         val displayLocation = settings.location.ifBlank { "Location Not Set" }
@@ -363,7 +358,6 @@ class PrayerTimesRepository(
 ) {
     private val appContext = context.applicationContext ?: context
     private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-    private val gson = Gson()
     private val memoryCache = ConcurrentHashMap<String, CachedPrayerDay>()
     private val diskLock = Any()
 
@@ -394,9 +388,10 @@ class PrayerTimesRepository(
         }
         val params = AladhanMapper.buildQueryParams(settings, date)
         val existing = memoryCache[params.cacheKey]
-        val isFresh = existing != null && (nowMillis - existing.fetchedAtMillis) in 0 until CACHE_FRESH_MS
-        if (!forceRefresh && isFresh) {
-            return Result.success(existing!!)
+        if (!forceRefresh && existing != null &&
+            (nowMillis - existing.fetchedAtMillis) in 0 until CACHE_FRESH_MS
+        ) {
+            return Result.success(existing)
         }
 
         return withContext(Dispatchers.IO) {
@@ -442,7 +437,7 @@ class PrayerTimesRepository(
             val raw = prefs.getString(KEY_CACHE_JSON, null) ?: return
             runCatching {
                 val type = object : TypeToken<Map<String, CachedPrayerDay>>() {}.type
-                val parsed: Map<String, CachedPrayerDay>? = gson.fromJson(raw, type)
+                val parsed: Map<String, CachedPrayerDay>? = NetworkClient.gson.fromJson(raw, type)
                 parsed?.forEach { (key, value) ->
                     if (isValidCachedDay(value)) {
                         memoryCache[key] = value.copy(isFromLiveSession = false)
@@ -461,7 +456,7 @@ class PrayerTimesRepository(
                 .associate { it.key to it.value }
             memoryCache.keys.retainAll(snapshot.keys)
             runCatching {
-                prefs.edit().putString(KEY_CACHE_JSON, gson.toJson(snapshot)).apply()
+                prefs.edit().putString(KEY_CACHE_JSON, NetworkClient.gson.toJson(snapshot)).apply()
             }
         }
     }
@@ -483,7 +478,7 @@ class PrayerTimesRepository(
         private const val CACHE_FRESH_MS = 6L * 60L * 60L * 1000L
 
         private val defaultApi: AladhanApi by lazy {
-            val client = OkHttpClient.Builder()
+            val client = NetworkClient.okHttpClient.newBuilder()
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(12, TimeUnit.SECONDS)
                 .addInterceptor { chain ->
@@ -493,12 +488,7 @@ class PrayerTimesRepository(
                     chain.proceed(request)
                 }
                 .build()
-            Retrofit.Builder()
-                .baseUrl(BASE_URL)
-                .client(client)
-                .addConverterFactory(GsonConverterFactory.create())
-                .build()
-                .create(AladhanApi::class.java)
+            NetworkClient.createRetrofit(BASE_URL, client).create(AladhanApi::class.java)
         }
     }
 }

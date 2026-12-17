@@ -39,36 +39,37 @@ private data class OnboardingPage(
     val isCircularImage: Boolean = false
 )
 
+private val ONBOARDING_PAGES = listOf(
+    OnboardingPage(
+        indexLabel = "01 / 03",
+        tag = "SPIRITUAL RHYTHM",
+        title = "Find Peace.\nLive Islam.",
+        description = "A calm, monochrome sanctuary with astronomical prayer times, Hijri dates, and zero visual clutter.",
+        drawableRes = R.drawable.img_onboarding_zen
+    ),
+    OnboardingPage(
+        indexLabel = "02 / 03",
+        tag = "SACRED KNOWLEDGE",
+        title = "Quran, Hadith\n& Daily Dhikr.",
+        description = "Read the Noble Quran with precision typography, explore authentic Hadiths, 99 Names, Duas, and Digital Tasbeeh.",
+        drawableRes = R.drawable.img_onboarding_quran
+    ),
+    OnboardingPage(
+        indexLabel = "03 / 03",
+        tag = "TRUE ALIGNMENT",
+        title = "Qibla Radar &\nDaily Tracker.",
+        description = "Align seamlessly toward the Kaaba using live device sensors and maintain your daily prayer consistency.",
+        drawableRes = R.drawable.img_onboarding_compass,
+        isCircularImage = true
+    )
+)
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun OnboardingScreen(
     onComplete: () -> Unit
 ) {
-    val pages = listOf(
-        OnboardingPage(
-            indexLabel = "01 / 03",
-            tag = "SPIRITUAL RHYTHM",
-            title = "Find Peace.\nLive Islam.",
-            description = "A calm, monochrome sanctuary with astronomical prayer times, Hijri dates, and zero visual clutter.",
-            drawableRes = R.drawable.img_onboarding_zen
-        ),
-        OnboardingPage(
-            indexLabel = "02 / 03",
-            tag = "SACRED KNOWLEDGE",
-            title = "Quran, Hadith\n& Daily Dhikr.",
-            description = "Read the Noble Quran with precision typography, explore authentic Hadiths, 99 Names, Duas, and Digital Tasbeeh.",
-            drawableRes = R.drawable.img_onboarding_quran
-        ),
-        OnboardingPage(
-            indexLabel = "03 / 03",
-            tag = "TRUE ALIGNMENT",
-            title = "Qibla Radar &\nDaily Tracker.",
-            description = "Align seamlessly toward the Kaaba using live device sensors and maintain your daily prayer consistency.",
-            drawableRes = R.drawable.img_onboarding_compass,
-            isCircularImage = true
-        )
-    )
-
+    val pages = ONBOARDING_PAGES
     val pagerState = rememberPagerState(pageCount = { pages.size })
     val scope = rememberCoroutineScope()
 
@@ -81,7 +82,6 @@ fun OnboardingScreen(
             .testTag("onboarding_screen"),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        // Top Skip Header
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -103,19 +103,23 @@ fun OnboardingScreen(
                     color = AyahZenColors.OffWhite
                 )
             }
-            Text(
-                text = "SKIP",
-                style = MaterialTheme.typography.labelLarge,
-                color = AyahZenColors.ConcreteGray,
+            Box(
                 modifier = Modifier
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .clickable { onComplete() }
                     .padding(horizontal = 12.dp, vertical = 10.dp)
-                    .testTag("onboarding_skip_button")
-            )
+                    .testTag("onboarding_skip_button"),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "SKIP",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = AyahZenColors.ConcreteGray
+                )
+            }
         }
 
-        // Pager Content
         HorizontalPager(
             state = pagerState,
             modifier = Modifier
@@ -187,7 +191,6 @@ fun OnboardingScreen(
             }
         }
 
-        // Footer Controls
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             DotMatrixDivider()
             Row(

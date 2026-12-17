@@ -51,11 +51,12 @@ fun SettingsScreen(
     onGpsLocationReceived: ((GeoLocationResult) -> Unit)? = null
 ) {
     var selectedCategory by remember { mutableStateOf<SettingsCategory?>(initialCategory) }
+    val latestOnConsumeInitialCategory by rememberUpdatedState(onConsumeInitialCategory)
 
     LaunchedEffect(initialCategory) {
         if (initialCategory != null) {
             selectedCategory = initialCategory
-            onConsumeInitialCategory()
+            latestOnConsumeInitialCategory()
         }
     }
 
@@ -71,11 +72,8 @@ fun SettingsScreen(
     ) {
         AyahZenTopBar(
             title = selectedCategory?.title ?: "Settings",
-            subtitle = if (selectedCategory != null) {
-                "SETTINGS // ${selectedCategory!!.indexLabel}"
-            } else {
-                "AYAHZEN // CATEGORIES"
-            },
+            subtitle = selectedCategory?.let { "SETTINGS // ${it.indexLabel}" }
+                ?: "AYAHZEN // CATEGORIES",
             onBackClick = selectedCategory?.let { { selectedCategory = null } }
         )
 

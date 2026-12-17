@@ -2,32 +2,26 @@ package com.example.data
 
 import android.content.Context
 import android.content.SharedPreferences
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import java.time.LocalDate
+import java.util.TimeZone
 
 class PreferencesRepository(context: Context) {
+    private val appContext = context.applicationContext ?: context
     private val prefs: SharedPreferences =
-        context.getSharedPreferences("ayahzen_prefs", Context.MODE_PRIVATE)
+        appContext.getSharedPreferences("ayahzen_prefs", Context.MODE_PRIVATE)
+
+    private inline fun <reified T : Enum<T>> readEnum(key: String, default: T): T {
+        val raw = prefs.getString(key, null) ?: return default
+        return runCatching { enumValueOf<T>(raw) }.getOrDefault(default)
+    }
+
+    private fun todayDateKey(): String = LocalDate.now(TimeZone.getDefault().toZoneId()).toString()
 
     fun loadSettings(): UserSettings {
-        val themeStr = prefs.getString("theme_mode", ThemeMode.DARK.name) ?: ThemeMode.DARK.name
-        val themeMode = runCatching { ThemeMode.valueOf(themeStr) }.getOrDefault(ThemeMode.DARK)
-
-        val highLatStr = prefs.getString("high_lat_rule", HighLatitudeRule.SEVENTH_OF_NIGHT.name)
-            ?: HighLatitudeRule.SEVENTH_OF_NIGHT.name
-        val highLatRule = runCatching { HighLatitudeRule.valueOf(highLatStr) }
-            .getOrDefault(HighLatitudeRule.SEVENTH_OF_NIGHT)
-
-        val scriptStr = prefs.getString("quran_script", QuranScriptStyle.UTHMANI.name)
-            ?: QuranScriptStyle.UTHMANI.name
-        val quranScript = runCatching { QuranScriptStyle.valueOf(scriptStr) }
-            .getOrDefault(QuranScriptStyle.UTHMANI)
-
-        val dateFmtStr = prefs.getString("date_format", DateFormatOption.DUAL.name)
-            ?: DateFormatOption.DUAL.name
-        val dateFormat = runCatching { DateFormatOption.valueOf(dateFmtStr) }
-            .getOrDefault(DateFormatOption.DUAL)
+        val themeMode = readEnum("theme_mode", ThemeMode.DARK)
+        val highLatRule = readEnum("high_lat_rule", HighLatitudeRule.SEVENTH_OF_NIGHT)
+        val quranScript = readEnum("quran_script", QuranScriptStyle.UTHMANI)
+        val dateFormat = readEnum("date_format", DateFormatOption.DUAL)
 
         val locationSourceStr = prefs.getString("location_source", null)
         val locationSource = locationSourceStr?.let {
@@ -69,10 +63,7 @@ class PreferencesRepository(context: Context) {
         }
 
         val reciterId = prefs.getString("selected_reciter_id", "ar.alafasy") ?: "ar.alafasy"
-        val repeatModeStr = prefs.getString("recitation_repeat_mode", RecitationRepeatMode.OFF.name)
-            ?: RecitationRepeatMode.OFF.name
-        val repeatMode = runCatching { RecitationRepeatMode.valueOf(repeatModeStr) }
-            .getOrDefault(RecitationRepeatMode.OFF)
+        val repeatMode = readEnum("recitation_repeat_mode", RecitationRepeatMode.OFF)
         val tafsirSourceId = prefs.getInt("selected_tafsir_source_id", 169)
         val explicitTranslationKey = prefs.getString("selected_translation_key", null)
             ?.takeIf { it in TranslationCatalog.validKeys }
@@ -179,20 +170,28 @@ class PreferencesRepository(context: Context) {
     }
 
     fun loadPrayerTrackerForToday(): Map<String, Boolean> {
-        val todayKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        val todayKey = todayDateKey()
         val savedDay = prefs.getString("tracker_date", "")
-        val prayers = listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha")
         if (savedDay != todayKey) {
-            return prayers.associateWith { false }
+            return PRAYER_NAMES.associateWith { false }
         }
-        return prayers.associateWith { prayer ->
+        return PRAYER_NAMES.associateWith { prayer ->
             prefs.getBoolean("tracker_$prayer", false)
         }
     }
 
-    fun savePrayerTracker(checked: Map<String, Boolean>, streak: Int) {
-        val todayKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-        val editor = prefs.edit().putString("tracker_date", todayKey).putInt("tracker_streak", streak)
+    fun savePrayerTracker(
+        checked: Map<String, Boolean>,
+        streak: Int,
+        streakDate: String? = null
+    ) {
+        val todayKey = todayDateKey()
+        val editor = prefs.edit()
+            .putString("tracker_date", todayKey)
+            .putInt("tracker_streak", streak)
+        if (streakDate != null) {
+            editor.putString("tracker_streak_date", streakDate)
+        }
         checked.forEach { (prayer, value) ->
             editor.putBoolean("tracker_$prayer", value)
         }
@@ -200,6 +199,8 @@ class PreferencesRepository(context: Context) {
     }
 
     fun loadStreak(): Int = prefs.getInt("tracker_streak", 1)
+
+    fun loadStreakDate(): String = prefs.getString("tracker_streak_date", "") ?: ""
 
     fun loadTasbeehCount(): Int = prefs.getInt("tasbeeh_count", 0)
     fun loadTasbeehTarget(): Int = prefs.getInt("tasbeeh_target", 33)
@@ -219,6 +220,10 @@ class PreferencesRepository(context: Context) {
         prefs.getStringSet("quran_bookmarks", emptySet())?.toSet() ?: emptySet()
 
     fun saveBookmarks(bookmarks: Set<String>) {
-        prefs.edit().putStringSet("quran_bookmarks", bookmarks).apply()
+        prefs.edit().putStringSet("quran_bookmarks", HashSet(bookmarks)).apply()
+    }
+
+    companion object {
+        private val PRAYER_NAMES = listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha")
     }
 }

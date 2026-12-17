@@ -1,77 +1,81 @@
 package com.example.audio
 
 import android.content.Context
+import com.example.data.NetworkClient
 import com.example.data.Reciter
 import com.example.data.Surah
 import com.example.data.SurahDownloadState
 import com.example.data.SurahDownloadStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 class QuranAudioDownloader(
-    private val context: Context,
+    context: Context,
     private val scope: CoroutineScope
 ) {
-    private val httpClient = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
-        .build()
+    private val appContext = context.applicationContext ?: context
+    private val httpClient by lazy {
+        NetworkClient.okHttpClient.newBuilder()
+            .readTimeout(30, TimeUnit.SECONDS)
+            .build()
+    }
 
-    private val activeJobs = mutableMapOf<String, Job>()
+    private val activeJobs = ConcurrentHashMap<String, Job>()
+    @Volatile
+    private var activeReciterId: String? = null
+    @Volatile
+    private var refreshJob: Job? = null
 
     private val _downloadStates = MutableStateFlow<Map<Int, SurahDownloadState>>(emptyMap())
     val downloadStates: StateFlow<Map<Int, SurahDownloadState>> = _downloadStates.asStateFlow()
 
     fun localAyahFile(reciterId: String, surahNumber: Int, ayahInSurah: Int): File {
-        val dir = File(context.filesDir, "quran_audio/$reciterId/$surahNumber")
+        val dir = File(appContext.filesDir, "quran_audio/$reciterId/$surahNumber")
         return File(dir, "$ayahInSurah.mp3")
     }
 
     fun isAyahDownloaded(reciterId: String, surahNumber: Int, ayahInSurah: Int): Boolean {
         val file = localAyahFile(reciterId, surahNumber, ayahInSurah)
-        return file.exists() && file.length() > 128L
-    }
-
-    fun isSurahFullyDownloaded(reciterId: String, surah: Surah): Boolean {
-        if (surah.ayahs.isEmpty()) return false
-        val dir = File(context.filesDir, "quran_audio/$reciterId/${surah.number}")
-        if (!dir.exists()) return false
-        return surah.ayahs.all { ayah ->
-            val file = File(dir, "${ayah.numberInSurah}.mp3")
-            file.exists() && file.length() > 128L
-        }
+        return file.exists() && file.length() > MIN_AUDIO_BYTES
     }
 
     fun refreshStatesForReciter(reciterId: String, surahs: List<Surah>) {
-        scope.launch(Dispatchers.IO) {
+        activeReciterId = reciterId
+        refreshJob?.cancel()
+        refreshJob = scope.launch(Dispatchers.IO) {
             val next = mutableMapOf<Int, SurahDownloadState>()
             val existing = _downloadStates.value
             for (surah in surahs) {
+                ensureActive()
                 val activeJob = activeJobs[jobKey(reciterId, surah.number)]
-                if (activeJob != null && activeJob.isActive) {
-                    existing[surah.number]?.let { next[surah.number] = it }
+                val existingState = existing[surah.number]?.takeIf { it.reciterId == reciterId }
+                if (activeJob != null && activeJob.isActive && existingState != null) {
+                    next[surah.number] = existingState
                     continue
                 }
-                val dir = File(context.filesDir, "quran_audio/$reciterId/${surah.number}")
+                val dir = File(appContext.filesDir, "quran_audio/$reciterId/${surah.number}")
                 val count = if (dir.exists()) {
                     surah.ayahs.count { ayah ->
                         val f = File(dir, "${ayah.numberInSurah}.mp3")
-                        f.exists() && f.length() > 128L
+                        f.exists() && f.length() > MIN_AUDIO_BYTES
                     }
                 } else 0
                 val status = when {
                     surah.ayahs.isNotEmpty() && count == surah.ayahs.size -> SurahDownloadStatus.DOWNLOADED
+                    activeJob != null && activeJob.isActive -> SurahDownloadStatus.DOWNLOADING
                     else -> SurahDownloadStatus.NOT_DOWNLOADED
                 }
                 next[surah.number] = SurahDownloadState(
@@ -82,18 +86,22 @@ class QuranAudioDownloader(
                     totalAyahs = surah.numberOfAyahs
                 )
             }
-            _downloadStates.value = next
+            if (activeReciterId == reciterId) {
+                _downloadStates.value = next
+            }
         }
     }
 
     fun downloadSurah(reciter: Reciter, surah: Surah) {
+        if (surah.ayahs.isEmpty()) return
         val key = jobKey(reciter.id, surah.number)
         if (activeJobs[key]?.isActive == true) return
 
-        val dir = File(context.filesDir, "quran_audio/${reciter.id}/${surah.number}")
-        if (!dir.exists()) dir.mkdirs()
+        val job = scope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
+            val currentJob = coroutineContext[Job]
+            val dir = File(appContext.filesDir, "quran_audio/${reciter.id}/${surah.number}")
+            if (!dir.exists()) dir.mkdirs()
 
-        val job = scope.launch(Dispatchers.IO) {
             val total = surah.ayahs.size
             var completed = surah.ayahs.count { isAyahDownloaded(reciter.id, surah.number, it.numberInSurah) }
             updateState(
@@ -107,24 +115,36 @@ class QuranAudioDownloader(
             )
             try {
                 for (ayah in surah.ayahs) {
+                    ensureActive()
                     val target = localAyahFile(reciter.id, surah.number, ayah.numberInSurah)
-                    if (target.exists() && target.length() > 128L) continue
+                    if (target.exists() && target.length() > MIN_AUDIO_BYTES) continue
 
                     val url = reciter.audioUrl(surah.number, ayah.numberInSurah, ayah.number)
                     val request = Request.Builder().url(url).build()
                     val tmpFile = File(dir, "${ayah.numberInSurah}.mp3.tmp")
-                    httpClient.newCall(request).execute().use { response ->
-                        if (!response.isSuccessful) {
-                            throw IllegalStateException("HTTP ${response.code}")
-                        }
-                        val body = response.body ?: throw IllegalStateException("Empty audio body")
-                        tmpFile.outputStream().use { out ->
-                            body.byteStream().copyTo(out)
-                        }
+                    val call = httpClient.newCall(request)
+                    val cancelHandle = currentJob?.invokeOnCompletion { cause ->
+                        if (cause != null) call.cancel()
                     }
-                    if (!tmpFile.renameTo(target)) {
-                        tmpFile.copyTo(target, overwrite = true)
+                    try {
+                        call.execute().use { response ->
+                            if (!response.isSuccessful) {
+                                throw IllegalStateException("HTTP ${response.code()}")
+                            }
+                            val body = response.body() ?: throw IllegalStateException("Empty audio body")
+                            tmpFile.outputStream().use { out ->
+                                body.byteStream().copyTo(out)
+                            }
+                        }
+                        if (!tmpFile.renameTo(target)) {
+                            tmpFile.copyTo(target, overwrite = true)
+                            tmpFile.delete()
+                        }
+                    } catch (e: Exception) {
                         tmpFile.delete()
+                        throw e
+                    } finally {
+                        cancelHandle?.dispose()
                     }
                     completed++
                     updateState(
@@ -148,7 +168,7 @@ class QuranAudioDownloader(
                 )
             } catch (ce: CancellationException) {
                 throw ce
-            } catch (_: Throwable) {
+            } catch (_: Exception) {
                 updateState(
                     SurahDownloadState(
                         surahNumber = surah.number,
@@ -159,16 +179,27 @@ class QuranAudioDownloader(
                     )
                 )
             } finally {
-                activeJobs.remove(key)
+                if (currentJob != null) {
+                    activeJobs.remove(key, currentJob)
+                } else {
+                    activeJobs.remove(key)
+                }
             }
         }
-        activeJobs[key] = job
+        val existing = activeJobs.putIfAbsent(key, job)
+        if (existing != null && existing.isActive) {
+            job.cancel()
+            return
+        }
+        if (existing != null) {
+            activeJobs[key] = job
+        }
+        job.start()
     }
 
     fun cancelDownload(reciterId: String, surahNumber: Int, totalAyahs: Int) {
         val key = jobKey(reciterId, surahNumber)
-        activeJobs[key]?.cancel()
-        activeJobs.remove(key)
+        activeJobs.remove(key)?.cancel()
         updateState(
             SurahDownloadState(
                 surahNumber = surahNumber,
@@ -183,7 +214,7 @@ class QuranAudioDownloader(
     fun deleteDownloadedSurah(reciterId: String, surahNumber: Int, totalAyahs: Int) {
         cancelDownload(reciterId, surahNumber, totalAyahs)
         scope.launch(Dispatchers.IO) {
-            val dir = File(context.filesDir, "quran_audio/$reciterId/$surahNumber")
+            val dir = File(appContext.filesDir, "quran_audio/$reciterId/$surahNumber")
             if (dir.exists()) {
                 dir.deleteRecursively()
             }
@@ -200,10 +231,16 @@ class QuranAudioDownloader(
     }
 
     private fun updateState(state: SurahDownloadState) {
+        val selected = activeReciterId
+        if (selected != null && selected != state.reciterId) return
         _downloadStates.update { current ->
             current + (state.surahNumber to state)
         }
     }
 
     private fun jobKey(reciterId: String, surahNumber: Int): String = "$reciterId:$surahNumber"
+
+    companion object {
+        private const val MIN_AUDIO_BYTES = 128L
+    }
 }

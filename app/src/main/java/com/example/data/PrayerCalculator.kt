@@ -1,6 +1,6 @@
 package com.example.data
 
-import java.text.SimpleDateFormat
+import java.time.format.DateTimeFormatter
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
@@ -57,6 +57,11 @@ object PrayerCalculator {
     private const val RAD_TO_DEG = 180.0 / PI
     private const val HIGH_LAT_THRESHOLD = 48.0
     private const val IMSAK_OFFSET_HOURS = 10.0 / 60.0
+    private val NON_ALNUM_REGEX = Regex("[^a-z0-9]")
+    private val TIME_REGEX = Regex("(\\d{1,2}):(\\d{2})")
+    private val CARDINAL_DIRECTIONS = listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
+    private val WEEKDAY_FORMATTER = DateTimeFormatter.ofPattern("EEEE", Locale.US)
+    private val DATE_FORMATTER = DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", Locale.US)
 
     private val METHOD_MWL = CalculationMethodSpec(
         displayName = "Muslim World League",
@@ -153,7 +158,7 @@ object PrayerCalculator {
     )
 
     fun resolveCalculationMethod(name: String): CalculationMethodSpec {
-        val key = name.lowercase(Locale.US).replace(Regex("[^a-z0-9]"), "")
+        val key = name.lowercase(Locale.US).replace(NON_ALNUM_REGEX, "")
         return when {
             key == "isna" || key.contains("northamerica") -> METHOD_ISNA
             key.contains("egypt") -> METHOD_EGYPT
@@ -206,9 +211,8 @@ object PrayerCalculator {
 
     fun getCompassCardinal(degrees: Double): String {
         val normalized = ((degrees % 360.0) + 360.0) % 360.0
-        val dirs = listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
-        val idx = ((normalized + 22.5) / 45.0).toInt() % 8
-        return dirs[idx]
+        val idx = ((normalized + 22.5) / 45.0).toInt() % CARDINAL_DIRECTIONS.size
+        return CARDINAL_DIRECTIONS[idx]
     }
 
     fun gregorianToHijri(
@@ -255,7 +259,7 @@ object PrayerCalculator {
         val id = (z - floor(29.5001 * im - 29.0)).roundToInt().coerceIn(1, 30)
         val clampedMonth = im.coerceIn(1, 12)
 
-        val dayName = SimpleDateFormat("EEEE", Locale.US).apply { this.timeZone = timeZone }.format(cal.time)
+        val dayName = cal.toInstant().atZone(timeZone.toZoneId()).format(WEEKDAY_FORMATTER)
         return buildHijriDateInfo(
             day = id,
             month = clampedMonth,
@@ -295,7 +299,7 @@ object PrayerCalculator {
         date: Date = Date(),
         elevationMeters: Double = 0.0
     ): PrayerTimeData {
-        val tz = resolveTimeZone(settings)
+        val tz = resolveTimeZone(settings.timezone)
         val cal = Calendar.getInstance(tz).apply { time = date }
 
         val year = cal.get(Calendar.YEAR)
@@ -456,11 +460,9 @@ object PrayerCalculator {
         }
         val lastThirdHours = sunsetHours + nightTime * (2.0 / 3.0)
 
-        val dateFormat = SimpleDateFormat("EEE, MMM d, yyyy", Locale.US).apply {
-            timeZone = tz
-        }
         val use24h = settings.use24HourFormat
         val displayLocation = settings.location.ifBlank { "Location Not Set" }
+        val formattedDate = date.toInstant().atZone(tz.toZoneId()).format(DATE_FORMATTER)
 
         return PrayerTimeData(
             fajr = formatHoursToTime(fajrHours, use24h),
@@ -469,7 +471,7 @@ object PrayerCalculator {
             asr = formatHoursToTime(asrHours, use24h),
             maghrib = formatHoursToTime(maghribHours, use24h),
             isha = formatHoursToTime(ishaHours, use24h),
-            date = dateFormat.format(date),
+            date = formattedDate,
             hijriDate = hijri.formatted,
             location = displayLocation,
             timezone = tz.id,
@@ -489,15 +491,8 @@ object PrayerCalculator {
         now: Date = Date(),
         tomorrowFajr: String? = null
     ): NextPrayerInfo {
-        val tz = if (prayerTimes.timezone.isNotBlank()) {
-            TimeZone.getTimeZone(prayerTimes.timezone)
-        } else {
-            TimeZone.getDefault()
-        }
-        val cal = Calendar.getInstance(tz).apply { time = now }
-        val nowSeconds = cal.get(Calendar.HOUR_OF_DAY) * 3600 +
-            cal.get(Calendar.MINUTE) * 60 +
-            cal.get(Calendar.SECOND)
+        val tz = resolveTimeZone(prayerTimes.timezone)
+        val nowSeconds = secondsOfDay(now, tz)
 
         val prayers = listOf(
             "Fajr" to prayerTimes.fajr,
@@ -570,27 +565,14 @@ object PrayerCalculator {
 
     fun hasPrayerPassed(timeStr: String, timezoneId: String, now: Date = Date()): Boolean {
         val targetSecs = parseTimeToSeconds(timeStr) ?: return false
-        val tz = if (timezoneId.isNotBlank()) TimeZone.getTimeZone(timezoneId) else TimeZone.getDefault()
-        val cal = Calendar.getInstance(tz).apply { time = now }
-        val nowSeconds = cal.get(Calendar.HOUR_OF_DAY) * 3600 +
-            cal.get(Calendar.MINUTE) * 60 +
-            cal.get(Calendar.SECOND)
-        return nowSeconds >= targetSecs
+        return secondsOfDay(now, resolveTimeZone(timezoneId)) >= targetSecs
     }
 
     fun getCurrentPrayerName(
         prayerTimes: PrayerTimeData,
         now: Date = Date()
     ): String {
-        val tz = if (prayerTimes.timezone.isNotBlank()) {
-            TimeZone.getTimeZone(prayerTimes.timezone)
-        } else {
-            TimeZone.getDefault()
-        }
-        val cal = Calendar.getInstance(tz).apply { time = now }
-        val nowSeconds = cal.get(Calendar.HOUR_OF_DAY) * 3600 +
-            cal.get(Calendar.MINUTE) * 60 +
-            cal.get(Calendar.SECOND)
+        val nowSeconds = secondsOfDay(now, resolveTimeZone(prayerTimes.timezone))
 
         val fajr = parseTimeToSeconds(prayerTimes.fajr) ?: return ""
         val sunrise = parseTimeToSeconds(prayerTimes.sunrise) ?: return ""
@@ -610,21 +592,16 @@ object PrayerCalculator {
     }
 
     fun format24HourTime(raw: String, use24Hour: Boolean): String? {
-        val match = Regex("(\\d{1,2}):(\\d{2})").find(raw.trim()) ?: return null
+        val match = TIME_REGEX.find(raw.trim()) ?: return null
         val h = match.groupValues[1].toIntOrNull() ?: return null
         val m = match.groupValues[2].toIntOrNull() ?: return null
         if (h !in 0..23 || m !in 0..59) return null
-        if (use24Hour) {
-            return String.format(Locale.US, "%02d:%02d", h, m)
-        }
-        val isPm = h >= 12
-        val displayH = if (h % 12 == 0) 12 else h % 12
-        return String.format(Locale.US, "%02d:%02d %s", displayH, m, if (isPm) "PM" else "AM")
+        return formatHourMinute(h, m, use24Hour)
     }
 
     fun parseTimeToSeconds(timeStr: String): Int? {
         val clean = timeStr.trim().uppercase(Locale.US)
-        val match = Regex("(\\d{1,2}):(\\d{2})").find(clean) ?: return null
+        val match = TIME_REGEX.find(clean) ?: return null
         var hours = match.groupValues[1].toIntOrNull() ?: return null
         val mins = match.groupValues[2].toIntOrNull() ?: return null
         if (clean.contains("PM") && hours < 12) hours += 12
@@ -633,11 +610,14 @@ object PrayerCalculator {
         return hours * 3600 + mins.coerceIn(0, 59) * 60
     }
 
-    private fun resolveTimeZone(settings: UserSettings): TimeZone {
-        if (settings.timezone.isNotBlank()) {
-            return TimeZone.getTimeZone(settings.timezone)
-        }
-        return TimeZone.getDefault()
+    private fun resolveTimeZone(timezoneId: String): TimeZone =
+        if (timezoneId.isNotBlank()) TimeZone.getTimeZone(timezoneId) else TimeZone.getDefault()
+
+    private fun secondsOfDay(date: Date, tz: TimeZone): Int {
+        val cal = Calendar.getInstance(tz).apply { time = date }
+        return cal.get(Calendar.HOUR_OF_DAY) * 3600 +
+            cal.get(Calendar.MINUTE) * 60 +
+            cal.get(Calendar.SECOND)
     }
 
     private fun julianDate(year: Int, month: Int, day: Int): Double {
@@ -679,13 +659,14 @@ object PrayerCalculator {
         if (!hours.isFinite()) return if (use24Hour) "12:00" else "12:00 PM"
         val normalized = fixHour(hours)
         val totalMinutes = (normalized * 60.0).roundToInt() % (24 * 60)
-        val h = totalMinutes / 60
-        val m = totalMinutes % 60
+        return formatHourMinute(totalMinutes / 60, totalMinutes % 60, use24Hour)
+    }
+
+    private fun formatHourMinute(hour: Int, minute: Int, use24Hour: Boolean): String {
         if (use24Hour) {
-            return String.format(Locale.US, "%02d:%02d", h, m)
+            return String.format(Locale.US, "%02d:%02d", hour, minute)
         }
-        val isPm = h >= 12
-        val displayH = if (h % 12 == 0) 12 else h % 12
-        return String.format(Locale.US, "%02d:%02d %s", displayH, m, if (isPm) "PM" else "AM")
+        val displayH = if (hour % 12 == 0) 12 else hour % 12
+        return String.format(Locale.US, "%02d:%02d %s", displayH, minute, if (hour >= 12) "PM" else "AM")
     }
 }

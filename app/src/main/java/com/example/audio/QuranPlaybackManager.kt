@@ -44,7 +44,7 @@ object RecitationNavigator {
 }
 
 class QuranPlaybackManager(
-    private val context: Context,
+    context: Context,
     private val scope: CoroutineScope,
     private val downloader: QuranAudioDownloader,
     initialReciter: Reciter,
@@ -52,6 +52,7 @@ class QuranPlaybackManager(
     initialAutoPlayNextSurah: Boolean = true,
     initialTranslationKey: String = TranslationCatalog.defaultKey
 ) {
+    private val appContext = context.applicationContext ?: context
     private val _recitationState = MutableStateFlow(
         RecitationState(
             selectedReciter = initialReciter,
@@ -670,8 +671,8 @@ class QuranPlaybackManager(
         isControllerConnecting = true
 
         runCatching {
-            val token = SessionToken(context, ComponentName(context, QuranAudioService::class.java))
-            val future = MediaController.Builder(context, token)
+            val token = SessionToken(appContext, ComponentName(appContext, QuranAudioService::class.java))
+            val future = MediaController.Builder(appContext, token)
                 .setListener(controllerListener)
                 .buildAsync()
             controllerFuture = future
@@ -700,7 +701,7 @@ class QuranPlaybackManager(
                         }
                     }
                 },
-                ContextCompat.getMainExecutor(context)
+                ContextCompat.getMainExecutor(appContext)
             )
         }.onFailure {
             isControllerConnecting = false
@@ -722,10 +723,10 @@ class QuranPlaybackManager(
                 putInt("ayahInSurah", ayah.numberInSurah)
                 putInt("globalAyah", ayah.number)
             }
-            val subtitle = when (selectedTranslationKey) {
-                "muhiuddin" -> ayah.bengaliTranslation.ifBlank { ayah.translation }
-                "sahih" -> ayah.translation.ifBlank { ayah.bengaliTranslation }
-                else -> ayah.translation.ifBlank { ayah.bengaliTranslation }
+            val subtitle = if (selectedTranslationKey == "muhiuddin") {
+                ayah.bengaliTranslation.ifBlank { ayah.translation }
+            } else {
+                ayah.translation.ifBlank { ayah.bengaliTranslation }
             }
             val metadata = MediaMetadata.Builder()
                 .setTitle("${surah.englishName} • Ayah ${ayah.numberInSurah}/${surah.numberOfAyahs}")

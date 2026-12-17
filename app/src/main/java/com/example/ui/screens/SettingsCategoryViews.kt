@@ -5,7 +5,6 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -90,6 +88,37 @@ enum class SettingsCategory(
         title = "About AyahZen",
         description = "Version, developer info, terms & onboarding",
         icon = AyahZenIcons.Info
+    )
+}
+
+private val MADHAB_OPTIONS = listOf("Shafi'i", "Hanafi")
+private val ADHAN_ALERT_STYLES = listOf("Chime & Vibrate", "Vibrate Only", "Silent")
+private val REMINDER_LEAD_OPTIONS = listOf(0 to "ON TIME", 10 to "10M PRIOR", 15 to "15M PRIOR", 30 to "30M PRIOR")
+private val APP_LANGUAGES = listOf("English", "Bilingual (EN/AR)")
+
+private fun filterSignedDecimal(raw: String): String {
+    val cleaned = raw.filter { it.isDigit() || it == '.' || it == '-' || it == '+' }
+    val result = StringBuilder()
+    var hasDot = false
+    for (ch in cleaned) {
+        when {
+            (ch == '-' || ch == '+') && result.isEmpty() -> result.append(ch)
+            ch == '.' && !hasDot -> {
+                hasDot = true
+                result.append(ch)
+            }
+            ch.isDigit() -> result.append(ch)
+        }
+    }
+    return result.toString()
+}
+
+private fun applyTranslationSelection(settings: UserSettings, key: String): UserSettings {
+    val edition = TranslationCatalog.resolveSingle(key)
+    return settings.copy(
+        selectedTranslationKey = edition.key,
+        selectedTranslationKeys = setOf(edition.key),
+        translationLanguage = TranslationCatalog.displayLabel(edition)
     )
 }
 
@@ -212,6 +241,7 @@ internal fun LocationPrayerCategoryContent(
 
     val latestSettings by rememberUpdatedState(settings)
     val latestOnGps by rememberUpdatedState(onGpsLocationReceived)
+    val latestOnUpdateSettings by rememberUpdatedState(onUpdateSettings)
 
     fun syncGps() {
         isFetchingGps = true
@@ -223,7 +253,7 @@ internal fun LocationPrayerCategoryContent(
                 if (callback != null) {
                     callback(result)
                 } else {
-                    onUpdateSettings(
+                    latestOnUpdateSettings(
                         latestSettings.copy(
                             location = result.label,
                             latitude = result.latitude,
@@ -301,10 +331,10 @@ internal fun LocationPrayerCategoryContent(
                     color = tokens.textMuted
                 )
 
-                if (!gpsStatusMessage.isNullOrBlank()) {
+                gpsStatusMessage?.takeIf { it.isNotBlank() }?.let { message ->
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = gpsStatusMessage!!,
+                        text = message,
                         style = MaterialTheme.typography.labelSmall,
                         color = tokens.signalRed
                     )
@@ -371,7 +401,7 @@ internal fun LocationPrayerCategoryContent(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    listOf("Shafi'i", "Hanafi").forEach { option ->
+                    MADHAB_OPTIONS.forEach { option ->
                         SettingsPillButton(
                             label = option.uppercase(),
                             selected = settings.madhab.equals(option, ignoreCase = true),
@@ -435,23 +465,6 @@ internal fun LocationPrayerCategoryContent(
         var isLookingUp by remember { mutableStateOf(false) }
         var validationError by remember { mutableStateOf<String?>(null) }
 
-        fun filterSignedDecimal(raw: String): String {
-            val cleaned = raw.filter { it.isDigit() || it == '.' || it == '-' || it == '+' }
-            val result = StringBuilder()
-            var hasDot = false
-            for (ch in cleaned) {
-                when {
-                    (ch == '-' || ch == '+') && result.isEmpty() -> result.append(ch)
-                    ch == '.' && !hasDot -> {
-                        hasDot = true
-                        result.append(ch)
-                    }
-                    ch.isDigit() -> result.append(ch)
-                }
-            }
-            return result.toString()
-        }
-
         AyahZenDialog(
             title = "Manual Location",
             subtitle = "ENTER PLACE OR COORDINATES",
@@ -472,7 +485,7 @@ internal fun LocationPrayerCategoryContent(
                     }
                     else -> {
                         val safeTz = selectedTimezone.ifBlank { TimeZone.getDefault().id }
-                        onUpdateSettings(
+                        latestOnUpdateSettings(
                             latestSettings.copy(
                                 location = placeName.trim(),
                                 latitude = parsedLat,
@@ -562,7 +575,6 @@ internal fun LocationPrayerCategoryContent(
                     )
                 }
 
-                // Timezone selector row (preserves accurate local prayer times for any region)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -635,9 +647,9 @@ internal fun LocationPrayerCategoryContent(
                     }
                 }
 
-                if (!validationError.isNullOrBlank()) {
+                validationError?.takeIf { it.isNotBlank() }?.let { error ->
                     Text(
-                        text = validationError!!,
+                        text = error,
                         style = MaterialTheme.typography.labelSmall,
                         color = tokens.signalRed
                     )
@@ -928,14 +940,7 @@ internal fun QuranCategoryContent(
             editions = TranslationCatalog.editions,
             selectedKey = selectedEdition.key,
             onSelectEdition = { key ->
-                val edition = TranslationCatalog.resolveSingle(key)
-                onUpdateSettings(
-                    settings.copy(
-                        selectedTranslationKey = edition.key,
-                        selectedTranslationKeys = setOf(edition.key),
-                        translationLanguage = TranslationCatalog.displayLabel(edition)
-                    )
-                )
+                onUpdateSettings(applyTranslationSelection(settings, key))
                 showTranslationPicker = false
             },
             onDismiss = { showTranslationPicker = false }
@@ -990,7 +995,7 @@ internal fun NotificationsCategoryContent(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    listOf("Chime & Vibrate", "Vibrate Only", "Silent").forEach { style ->
+                    ADHAN_ALERT_STYLES.forEach { style ->
                         SettingsPillButton(
                             label = style.uppercase(),
                             selected = settings.adhanAlertStyle == style,
@@ -1043,7 +1048,7 @@ internal fun NotificationsCategoryContent(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    listOf(0 to "ON TIME", 10 to "10M PRIOR", 15 to "15M PRIOR", 30 to "30M PRIOR").forEach { (mins, label) ->
+                    REMINDER_LEAD_OPTIONS.forEach { (mins, label) ->
                         SettingsPillButton(
                             label = label,
                             selected = settings.reminderLeadMinutes == mins,
@@ -1084,7 +1089,7 @@ internal fun LanguageRegionCategoryContent(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    listOf("English", "Bilingual (EN/AR)").forEach { lang ->
+                    APP_LANGUAGES.forEach { lang ->
                         SettingsPillButton(
                             label = lang.uppercase(),
                             selected = settings.appLanguage == lang,
@@ -1162,14 +1167,7 @@ internal fun LanguageRegionCategoryContent(
             editions = TranslationCatalog.editions,
             selectedKey = selectedEdition.key,
             onSelectEdition = { key ->
-                val edition = TranslationCatalog.resolveSingle(key)
-                onUpdateSettings(
-                    settings.copy(
-                        selectedTranslationKey = edition.key,
-                        selectedTranslationKeys = setOf(edition.key),
-                        translationLanguage = TranslationCatalog.displayLabel(edition)
-                    )
-                )
+                onUpdateSettings(applyTranslationSelection(settings, key))
                 showTranslationPicker = false
             },
             onDismiss = { showTranslationPicker = false }
@@ -1267,7 +1265,6 @@ internal fun AboutCategoryContent(
     }
 }
 
-
 @Composable
 private fun AboutMetaRow(label: String, value: String) {
     val tokens = AyahZenThemeTokens.colors
@@ -1338,8 +1335,8 @@ private fun SettingsActionRow(
     label: String,
     value: String,
     onClick: () -> Unit,
-    subtitle: String? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    subtitle: String? = null
 ) {
     val tokens = AyahZenThemeTokens.colors
     Row(

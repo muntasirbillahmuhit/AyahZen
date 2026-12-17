@@ -1,26 +1,31 @@
 package com.example.data
 
 import com.google.gson.annotations.SerializedName
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
-import retrofit2.Retrofit
-import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.GET
 import retrofit2.http.Path
 import retrofit2.http.Query
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.TimeUnit
 
 object TafsirFormatter {
+    private val BR_REGEX = Regex("(?i)<br\\s*/?>")
+    private val CLOSE_P_REGEX = Regex("(?i)</p>")
+    private val CLOSE_HEADING_REGEX = Regex("(?i)</h[1-6]>")
+    private val SUP_REGEX = Regex("<sup[^>]*>.*?</sup>", RegexOption.DOT_MATCHES_ALL)
+    private val TAG_REGEX = Regex("<[^>]*>")
+    private val MULTI_NEWLINE_REGEX = Regex("\\n{3,}")
+
     fun cleanHtml(raw: String): String {
         if (raw.isBlank()) return ""
         return raw
-            .replace(Regex("(?i)<br\\s*/?>"), "\n")
-            .replace(Regex("(?i)</p>"), "\n\n")
-            .replace(Regex("(?i)</h[1-6]>"), "\n\n")
-            .replace(Regex("<sup[^>]*>.*?</sup>", RegexOption.DOT_MATCHES_ALL), "")
-            .replace(Regex("<[^>]*>"), "")
+            .replace(BR_REGEX, "\n")
+            .replace(CLOSE_P_REGEX, "\n\n")
+            .replace(CLOSE_HEADING_REGEX, "\n\n")
+            .replace(SUP_REGEX, "")
+            .replace(TAG_REGEX, "")
             .replace("&quot;", "\"")
             .replace("&#39;", "'")
             .replace("&apos;", "'")
@@ -28,7 +33,7 @@ object TafsirFormatter {
             .replace("&nbsp;", " ")
             .replace("&lt;", "<")
             .replace("&gt;", ">")
-            .replace(Regex("\\n{3,}"), "\n\n")
+            .replace(MULTI_NEWLINE_REGEX, "\n\n")
             .trim()
     }
 }
@@ -113,9 +118,7 @@ class TafsirRepository {
     private val translationsCache = ConcurrentHashMap<String, ConcurrentHashMap<String, AyahTranslationItem>>()
 
     private val okHttpClient: OkHttpClient by lazy {
-        OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(20, TimeUnit.SECONDS)
+        NetworkClient.okHttpClient.newBuilder()
             .addInterceptor { chain ->
                 val request = chain.request().newBuilder()
                     .header("User-Agent", "AyahZen-Android/1.0 (Linux; Android)")
@@ -127,20 +130,12 @@ class TafsirRepository {
     }
 
     private val quranComApi: QuranComApi by lazy {
-        Retrofit.Builder()
-            .baseUrl("https://api.quran.com/")
-            .client(okHttpClient)
-            .addConverterFactory(GsonConverterFactory.create())
-            .build()
+        NetworkClient.createRetrofit("https://api.quran.com/", okHttpClient)
             .create(QuranComApi::class.java)
     }
 
     private val alQuranCloudApi: AlQuranCloudTafsirApi by lazy {
-        Retrofit.Builder()
-            .baseUrl("https://api.alquran.cloud/")
-            .client(okHttpClient)
-            .addConverterFactory(GsonConverterFactory.create())
-            .build()
+        NetworkClient.createRetrofit("https://api.alquran.cloud/", okHttpClient)
             .create(AlQuranCloudTafsirApi::class.java)
     }
 
@@ -157,8 +152,7 @@ class TafsirRepository {
     suspend fun getTafsir(
         surahNumber: Int,
         ayahInSurah: Int,
-        source: TafsirSource,
-        @Suppress("UNUSED_PARAMETER") fallbackAyah: Ayah? = null
+        source: TafsirSource
     ): AyahTafsirState = withContext(Dispatchers.IO) {
         val cacheKey = "${source.id}:$surahNumber:$ayahInSurah"
         val cached = tafsirCache[cacheKey]
@@ -190,7 +184,10 @@ class TafsirRepository {
             val rawText: String? = if (source.provider == "alquran_cloud") {
                 val slug = source.slug.ifBlank { "ar.jalalayn" }
                 val resp = alQuranCloudApi.getAyahTafsir("$surahNumber:$ayahInSurah", slug)
-                resp.data?.text
+                if (resp.code != 200 && resp.code != 404) {
+                    throw IllegalStateException("Unexpected API status: ${resp.code}")
+                }
+                if (resp.code == 200) resp.data?.text else null
             } else {
                 val resp = quranComApi.getTafsir(source.id, "$surahNumber:$ayahInSurah")
                 resp.tafsir?.text
@@ -212,7 +209,6 @@ class TafsirRepository {
                 }
             }
 
-            // If empty content was returned by verified API, mark as unavailable
             unavailableCache.add(cacheKey)
             return@withContext AyahTafsirState(
                 surahNumber = surahNumber,
@@ -223,11 +219,12 @@ class TafsirRepository {
                 isOffline = false,
                 isUnavailable = true
             )
-        } catch (_: Throwable) {
-            // Network failure / offline
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Transient or network error; allow retry instead of marking unavailable.
         }
 
-        // Offline: Check if bundled reflection matches or if unavailable
         return@withContext AyahTafsirState(
             surahNumber = surahNumber,
             ayahNumberInSurah = ayahInSurah,
@@ -239,6 +236,16 @@ class TafsirRepository {
         )
     }
 
+    private fun TranslationEdition.toItem(text: String): AyahTranslationItem =
+        AyahTranslationItem(
+            key = key,
+            author = author,
+            language = language,
+            text = text,
+            languageName = languageName,
+            isRtl = isRtl
+        )
+
     private fun seedBundledTranslations(
         surahNumber: Int,
         ayahInSurah: Int,
@@ -249,30 +256,14 @@ class TafsirRepository {
         }
         val defaultBn = bundledAyah?.bengaliTranslation?.trim().orEmpty()
         if (defaultBn.isNotBlank() && !verseCache.containsKey("muhiuddin")) {
-            val edition = TranslationCatalog.findByKey("muhiuddin")
-            if (edition != null) {
-                verseCache["muhiuddin"] = AyahTranslationItem(
-                    key = edition.key,
-                    author = edition.author,
-                    language = edition.language,
-                    text = defaultBn,
-                    languageName = edition.languageName,
-                    isRtl = edition.isRtl
-                )
+            TranslationCatalog.findByKey("muhiuddin")?.let { edition ->
+                verseCache["muhiuddin"] = edition.toItem(defaultBn)
             }
         }
         val defaultEn = bundledAyah?.translation?.trim().orEmpty()
         if (defaultEn.isNotBlank() && !verseCache.containsKey("sahih")) {
-            val edition = TranslationCatalog.findByKey("sahih")
-            if (edition != null) {
-                verseCache["sahih"] = AyahTranslationItem(
-                    key = edition.key,
-                    author = edition.author,
-                    language = edition.language,
-                    text = defaultEn,
-                    languageName = edition.languageName,
-                    isRtl = edition.isRtl
-                )
+            TranslationCatalog.findByKey("sahih")?.let { edition ->
+                verseCache["sahih"] = edition.toItem(defaultEn)
             }
         }
         return verseCache
@@ -292,81 +283,71 @@ class TafsirRepository {
         surahNumber: Int,
         ayahInSurah: Int,
         bundledAyah: Ayah?,
-        selectedEditions: List<TranslationEdition> = TranslationCatalog.resolveSelected(
-            TranslationCatalog.defaultSelectedKeys
-        )
+        selectedEditions: List<TranslationEdition> = listOf(TranslationCatalog.resolveSingle(null))
     ): Pair<List<AyahTranslationItem>, Set<String>> = withContext(Dispatchers.IO) {
         val verseKey = "$surahNumber:$ayahInSurah"
         val verseCache = seedBundledTranslations(surahNumber, ayahInSurah, bundledAyah)
 
         val missing = selectedEditions.filter { !verseCache.containsKey(it.key) }
         if (missing.isNotEmpty()) {
-            val quranComMissing = missing.filter { it.resourceId != null }
-            if (quranComMissing.isNotEmpty()) {
-                val byResourceId = quranComMissing.associateBy { it.resourceId!! }
-                val idsParam = quranComMissing.joinToString(",") { it.resourceId.toString() }
+            val byResourceId = missing.mapNotNull { edition ->
+                edition.resourceId?.let { id -> id to edition }
+            }.toMap()
+            if (byResourceId.isNotEmpty()) {
+                val idsParam = byResourceId.keys.joinToString(",")
                 try {
                     val resp = quranComApi.getVerseTranslations(verseKey, idsParam)
                     resp.verse?.translations?.forEach { dto ->
                         val edition = byResourceId[dto.resourceId] ?: return@forEach
                         val clean = TafsirFormatter.cleanHtml(dto.text)
                         if (clean.isNotBlank()) {
-                            verseCache[edition.key] = AyahTranslationItem(
-                                key = edition.key,
-                                author = edition.author,
-                                language = edition.language,
-                                text = clean,
-                                languageName = edition.languageName,
-                                isRtl = edition.isRtl
-                            )
+                            verseCache[edition.key] = edition.toItem(clean)
                         }
                     }
-                } catch (_: Throwable) {
-                    // Leave uncached so a later attempt can succeed when online
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // Leave uncached so a later attempt can succeed when online.
                 }
             }
 
-            val alQuranMissing = missing.filter { it.resourceId == null && !it.alQuranSlug.isNullOrBlank() }
-            if (alQuranMissing.size == 1) {
-                val edition = alQuranMissing.first()
+            val bySlug = missing.mapNotNull { edition ->
+                val slug = edition.alQuranSlug?.takeIf { edition.resourceId == null && it.isNotBlank() }
+                slug?.let { it to edition }
+            }.toMap()
+            if (bySlug.size == 1) {
+                val (slug, edition) = bySlug.entries.first()
                 try {
-                    val resp = alQuranCloudApi.getAyahTafsir(verseKey, edition.alQuranSlug!!)
-                    val clean = TafsirFormatter.cleanHtml(resp.data?.text.orEmpty())
-                    if (clean.isNotBlank()) {
-                        verseCache[edition.key] = AyahTranslationItem(
-                            key = edition.key,
-                            author = edition.author,
-                            language = edition.language,
-                            text = clean,
-                            languageName = edition.languageName,
-                            isRtl = edition.isRtl
-                        )
-                    }
-                } catch (_: Throwable) {
-                    // Leave uncached so a later attempt can succeed when online
-                }
-            } else if (alQuranMissing.size > 1) {
-                val bySlug = alQuranMissing.associateBy { it.alQuranSlug!! }
-                val slugsParam = alQuranMissing.joinToString(",") { it.alQuranSlug!! }
-                try {
-                    val resp = alQuranCloudApi.getAyahEditions(verseKey, slugsParam)
-                    resp.data.forEach { entry ->
-                        val identifier = entry.edition?.identifier ?: return@forEach
-                        val edition = bySlug[identifier] ?: return@forEach
-                        val clean = TafsirFormatter.cleanHtml(entry.text.orEmpty())
+                    val resp = alQuranCloudApi.getAyahTafsir(verseKey, slug)
+                    if (resp.code == 200) {
+                        val clean = TafsirFormatter.cleanHtml(resp.data?.text.orEmpty())
                         if (clean.isNotBlank()) {
-                            verseCache[edition.key] = AyahTranslationItem(
-                                key = edition.key,
-                                author = edition.author,
-                                language = edition.language,
-                                text = clean,
-                                languageName = edition.languageName,
-                                isRtl = edition.isRtl
-                            )
+                            verseCache[edition.key] = edition.toItem(clean)
                         }
                     }
-                } catch (_: Throwable) {
-                    // Leave uncached so a later attempt can succeed when online
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // Leave uncached so a later attempt can succeed when online.
+                }
+            } else if (bySlug.size > 1) {
+                val slugsParam = bySlug.keys.joinToString(",")
+                try {
+                    val resp = alQuranCloudApi.getAyahEditions(verseKey, slugsParam)
+                    if (resp.code == 200) {
+                        resp.data.forEach { entry ->
+                            val identifier = entry.edition?.identifier ?: return@forEach
+                            val edition = bySlug[identifier] ?: return@forEach
+                            val clean = TafsirFormatter.cleanHtml(entry.text.orEmpty())
+                            if (clean.isNotBlank()) {
+                                verseCache[edition.key] = edition.toItem(clean)
+                            }
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // Leave uncached so a later attempt can succeed when online.
                 }
             }
         }

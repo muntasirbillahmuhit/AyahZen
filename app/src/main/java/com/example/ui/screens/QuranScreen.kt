@@ -1,6 +1,5 @@
 package com.example.ui.screens
 
-import android.app.Activity
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -14,7 +13,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -24,7 +22,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.SpanStyle
@@ -40,9 +37,12 @@ import com.example.data.*
 import com.example.ui.designsystem.*
 import com.example.ui.theme.AyahZenThemeTokens
 import com.example.ui.theme.AyahZenTypography
+import com.example.ui.theme.findActivity
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Locale
+
+private val ARABIC_DIACRITICS_REGEX = Regex("[\\u064B-\\u065F\\u0670\\u06D6-\\u06ED]")
 
 private enum class QuranFilterTab {
     ALL, BOOKMARKED, OFFLINE
@@ -114,14 +114,16 @@ fun QuranScreen(
     if (selectedSurah != null) {
         val surah = selectedSurah
         val context = LocalContext.current
+        val latestOnOpenSurah by rememberUpdatedState(onOpenSurah)
+        val latestOnLoadAyahTafsir by rememberUpdatedState(onLoadAyahTafsir)
         BackHandler { selectedSurahNumber = null }
 
         LaunchedEffect(surah.number) {
-            onOpenSurah(surah.number)
+            latestOnOpenSurah(surah.number)
         }
 
-        DisposableEffect(settings.keepScreenOnReading) {
-            val window = (context as? Activity)?.window
+        DisposableEffect(context, settings.keepScreenOnReading) {
+            val window = context.findActivity()?.window
             if (settings.keepScreenOnReading) {
                 window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             }
@@ -145,15 +147,15 @@ fun QuranScreen(
             TranslationCatalog.resolveSingle(settings.selectedTranslationKey)
         }
 
-        // Scroll smoothly to active Ayah when playback moves within this open Surah
         LaunchedEffect(isThisSurahLoaded, recitationState.currentAyahInSurah) {
-            if (isThisSurahLoaded && (recitationState.isPlaying || recitationState.isBuffering) && surah.ayahs.isNotEmpty()) {
-                val targetItemIndex = recitationState.currentAyahInSurah.coerceIn(1, surah.ayahs.size)
-                listState.animateScrollToItem(targetItemIndex)
+            if (isThisSurahLoaded && (recitationState.isPlaying || recitationState.isBuffering)) {
+                val ayahIndex = surah.ayahs.indexOfFirst { it.numberInSurah == recitationState.currentAyahInSurah }
+                if (ayahIndex >= 0) {
+                    listState.animateScrollToItem(ayahIndex + 1)
+                }
             }
         }
 
-        // Reload the single expanded Ayah Tafsir whenever user opens it or switches Tafsir source
         LaunchedEffect(expandedTafsirKey, tafsirState.selectedSource.id) {
             val openKey = expandedTafsirKey ?: return@LaunchedEffect
             val parts = openKey.split(":")
@@ -161,7 +163,7 @@ fun QuranScreen(
                 val sNum = parts[0].toIntOrNull()
                 val aNum = parts[1].toIntOrNull()
                 if (sNum == surah.number && aNum != null) {
-                    onLoadAyahTafsir(sNum, aNum)
+                    latestOnLoadAyahTafsir(sNum, aNum)
                 }
             }
         }
@@ -256,7 +258,6 @@ fun QuranScreen(
                             DotMatrixDivider()
                             Spacer(modifier = Modifier.height(6.dp))
 
-                            // Surah Audio Controls Row
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -284,7 +285,7 @@ fun QuranScreen(
 
                                 Surface(
                                     modifier = Modifier
-                                        .defaultMinSize(minHeight = 48.dp)
+                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                         .clip(RoundedCornerShape(14.dp))
                                         .clickable { showReciterDialog = true },
                                     shape = RoundedCornerShape(14.dp),
@@ -306,7 +307,7 @@ fun QuranScreen(
 
                                 Surface(
                                     modifier = Modifier
-                                        .defaultMinSize(minHeight = 48.dp)
+                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                         .clip(RoundedCornerShape(14.dp)),
                                     shape = RoundedCornerShape(14.dp),
                                     color = MaterialTheme.colorScheme.surfaceVariant,
@@ -324,7 +325,6 @@ fun QuranScreen(
 
                             Spacer(modifier = Modifier.height(6.dp))
 
-                            // Tafsir Source Selector Quick Bar (reading view only, separate from audio player)
                             Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -509,10 +509,7 @@ fun QuranScreen(
 
                         val displayArabic = remember(ayah.text, settings.quranScript) {
                             when (settings.quranScript) {
-                                QuranScriptStyle.SIMPLE -> ayah.text.replace(
-                                    Regex("[\\u064B-\\u065F\\u0670\\u06D6-\\u06ED]"),
-                                    ""
-                                )
+                                QuranScriptStyle.SIMPLE -> ayah.text.replace(ARABIC_DIACRITICS_REGEX, "")
                                 else -> ayah.text
                             }
                         }
@@ -612,7 +609,6 @@ fun QuranScreen(
                             }
                         }
 
-                        // Reading-view Tafsir is strictly separate from audio playback state
                         val ayahTafsir = multiAyahTafsirMap[bookmarkKey]
                             ?.takeIf {
                                 it.selectedSource.id == tafsirState.selectedSource.id &&
@@ -633,11 +629,7 @@ fun QuranScreen(
                                     .defaultMinSize(minHeight = 48.dp)
                                     .clip(RoundedCornerShape(8.dp))
                                     .clickable {
-                                        val nextOpen = !isTafsirOpen
-                                        expandedTafsirKey = if (nextOpen) bookmarkKey else null
-                                        if (nextOpen) {
-                                            onLoadAyahTafsir(surah.number, ayah.numberInSurah)
-                                        }
+                                        expandedTafsirKey = if (isTafsirOpen) null else bookmarkKey
                                     }
                                     .padding(horizontal = 4.dp, vertical = 8.dp)
                                     .testTag("ayah_tafsir_button_${ayah.numberInSurah}"),
@@ -753,9 +745,9 @@ fun QuranScreen(
                 currentAyahInSurah = if (isThisSurahLoaded) recitationState.currentAyahInSurah else 1,
                 onSelect = { ayahNum ->
                     showJumpAyahDialog = false
-                    if (surah.ayahs.isNotEmpty()) {
-                        val targetIdx = ayahNum.coerceIn(1, surah.ayahs.size)
-                        coroutineScope.launch { listState.animateScrollToItem(targetIdx) }
+                    val ayahIndex = surah.ayahs.indexOfFirst { it.numberInSurah == ayahNum }
+                    if (ayahIndex >= 0) {
+                        coroutineScope.launch { listState.animateScrollToItem(ayahIndex + 1) }
                     }
                     if (isThisSurahLoaded) {
                         onSelectRecitationAyah(ayahNum)
@@ -814,10 +806,10 @@ fun QuranScreen(
                     .padding(horizontal = 18.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Qari / Reciter Quick Switcher
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .clickable { showReciterDialog = true }
                         .testTag("quran_reciter_selector"),
@@ -995,43 +987,14 @@ fun QuranScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(2.dp)
                                     ) {
-                                        // Download action
-                                        val dlStatus = dlState?.status ?: SurahDownloadStatus.NOT_DOWNLOADED
-                                        IconButton(
-                                            onClick = {
-                                                when (dlStatus) {
-                                                    SurahDownloadStatus.DOWNLOADING -> onCancelDownload(surah.number)
-                                                    SurahDownloadStatus.DOWNLOADED -> onDeleteOfflineSurah(surah.number)
-                                                    else -> onDownloadSurah(surah.number)
-                                                }
-                                            },
-                                            modifier = Modifier
-                                                .size(48.dp)
-                                                .testTag("download_surah_${surah.number}")
-                                        ) {
-                                            when (dlStatus) {
-                                                SurahDownloadStatus.DOWNLOADING -> CircularProgressIndicator(
-                                                    progress = { dlState?.progressFraction ?: 0f },
-                                                    modifier = Modifier.size(18.dp),
-                                                    color = tokens.signalRed,
-                                                    strokeWidth = 2.dp
-                                                )
-                                                SurahDownloadStatus.DOWNLOADED -> Icon(
-                                                    imageVector = AyahZenIcons.DownloadDone,
-                                                    contentDescription = "Offline downloaded",
-                                                    tint = tokens.signalRed,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                                else -> Icon(
-                                                    imageVector = AyahZenIcons.Download,
-                                                    contentDescription = "Download Surah",
-                                                    tint = tokens.textMuted,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                            }
-                                        }
-
-                                        // Single Surah Play button (starts from Ayah 1)
+                                        SurahDownloadIconControl(
+                                            downloadState = dlState,
+                                            onDownload = { onDownloadSurah(surah.number) },
+                                            onCancel = { onCancelDownload(surah.number) },
+                                            onDelete = { onDeleteOfflineSurah(surah.number) },
+                                            testTag = "download_surah_${surah.number}",
+                                            showLabel = false
+                                        )
                                         Box(
                                             modifier = Modifier
                                                 .size(48.dp)
@@ -1060,7 +1023,7 @@ fun QuranScreen(
                                                         AyahZenIcons.Play
                                                     },
                                                     contentDescription = "Play ${surah.englishName}",
-                                                    tint = if (isActiveSurah) Color.White else MaterialTheme.colorScheme.onBackground,
+                                                    tint = if (isActiveSurah) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onBackground,
                                                     modifier = Modifier.size(18.dp)
                                                 )
                                             }
@@ -1097,7 +1060,7 @@ fun FilterChipItem(
     val tokens = AyahZenThemeTokens.colors
     Box(
         modifier = Modifier
-            .defaultMinSize(minHeight = 48.dp)
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {

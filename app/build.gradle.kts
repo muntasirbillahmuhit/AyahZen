@@ -82,11 +82,11 @@ dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.06.00"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
-    implementation("androidx.compose.ui:ui-tooling-preview")
+    // implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.3")
-    implementation("androidx.navigation:navigation-compose:2.7.7")
+    // implementation("androidx.navigation:navigation-compose:2.7.7")
 
     // Networking / JSON
     implementation("com.squareup.retrofit2:retrofit:2.9.0")
@@ -94,7 +94,7 @@ dependencies {
     implementation("com.google.code.gson:gson:2.10.1")
 
     // Image loading
-    implementation("io.coil-kt:coil-compose:2.6.0")
+    // implementation("io.coil-kt:coil-compose:2.6.0")
 
     // Jetpack Media3 (ExoPlayer + MediaSession for background & lock screen controls)
     implementation("androidx.media3:media3-exoplayer:1.4.1")
@@ -106,10 +106,10 @@ dependencies {
     testImplementation("androidx.test:core:1.6.1")
     testImplementation(platform("androidx.compose:compose-bom:2024.06.00"))
     testImplementation("androidx.compose.ui:ui-test-junit4")
-    androidTestImplementation("androidx.test.ext:junit:1.1.5")
-    androidTestImplementation("androidx.test.espresso:espresso-core:3.5.1")
-    androidTestImplementation(platform("androidx.compose:compose-bom:2024.06.00"))
-    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
-    debugImplementation("androidx.compose.ui:ui-tooling")
+    // androidTestImplementation("androidx.test.ext:junit:1.1.5")
+    // androidTestImplementation("androidx.test.espresso:espresso-core:3.5.1")
+    // androidTestImplementation(platform("androidx.compose:compose-bom:2024.06.00"))
+    // androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    // debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

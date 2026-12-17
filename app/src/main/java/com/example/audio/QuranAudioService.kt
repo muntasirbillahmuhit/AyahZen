@@ -4,7 +4,6 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
-import android.os.Build
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -100,19 +99,17 @@ class QuranAudioService : MediaSessionService() {
     }
 
     private fun ensurePlaybackNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val manager = getSystemService(NotificationManager::class.java) ?: return
-            if (manager.getNotificationChannel(RECITATION_CHANNEL_ID) == null) {
-                val channel = NotificationChannel(
-                    RECITATION_CHANNEL_ID,
-                    getString(R.string.notification_channel_recitation_name),
-                    NotificationManager.IMPORTANCE_LOW
-                ).apply {
-                    description = getString(R.string.notification_channel_recitation_desc)
-                    setShowBadge(false)
-                }
-                manager.createNotificationChannel(channel)
+        val manager = getSystemService(NotificationManager::class.java) ?: return
+        if (manager.getNotificationChannel(RECITATION_CHANNEL_ID) == null) {
+            val channel = NotificationChannel(
+                RECITATION_CHANNEL_ID,
+                getString(R.string.notification_channel_recitation_name),
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = getString(R.string.notification_channel_recitation_desc)
+                setShowBadge(false)
             }
+            manager.createNotificationChannel(channel)
         }
     }
 

@@ -9,6 +9,7 @@ import com.example.audio.QuranAudioDownloader
 import com.example.audio.QuranAudioService
 import com.example.audio.QuranPlaybackManager
 import com.example.data.Ayah
+import com.example.data.AyahZenViewModel
 import com.example.data.PreferencesRepository
 import com.example.data.RecitationRepeatMode
 import com.example.data.ReciterCatalog
@@ -25,6 +26,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.lang.reflect.Proxy
+import java.time.LocalDate
+import java.util.TimeZone
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -464,6 +467,49 @@ class QuranPlaybackManagerTest {
             assertEquals("ur_jalandhry", reloaded.selectedTranslationKey)
             assertEquals(setOf("ur_jalandhry"), reloaded.selectedTranslationKeys)
             assertTrue(reloaded.translationLanguage.contains("Urdu"))
+        } finally {
+            repo.clearAllData()
+        }
+    }
+
+    @Test
+    fun `prayer tracker resets when saved date is yesterday`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val rawPrefs = app.getSharedPreferences("ayahzen_prefs", Context.MODE_PRIVATE)
+        val repo = PreferencesRepository(app)
+        try {
+            val yesterday = LocalDate.now(TimeZone.getDefault().toZoneId()).minusDays(1).toString()
+            rawPrefs.edit()
+                .clear()
+                .putString("tracker_date", yesterday)
+                .putBoolean("tracker_Fajr", true)
+                .putBoolean("tracker_Dhuhr", true)
+                .commit()
+
+            val loaded = repo.loadPrayerTrackerForToday()
+            assertEquals(5, loaded.size)
+            assertTrue(loaded.values.all { !it })
+        } finally {
+            repo.clearAllData()
+        }
+    }
+
+    @Test
+    fun `completing all five prayers increments streak at most once per day`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val repo = PreferencesRepository(app)
+        repo.clearAllData()
+        val viewModel = AyahZenViewModel(app)
+        try {
+            val initialStreak = viewModel.uiState.value.streakDays
+            val prayers = listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha")
+            prayers.forEach { viewModel.togglePrayerChecked(it) }
+            assertEquals(initialStreak + 1, viewModel.uiState.value.streakDays)
+
+            // Unchecking and rechecking the fifth prayer on the same day keeps the streak unchanged
+            viewModel.togglePrayerChecked("Isha")
+            viewModel.togglePrayerChecked("Isha")
+            assertEquals(initialStreak + 1, viewModel.uiState.value.streakDays)
         } finally {
             repo.clearAllData()
         }

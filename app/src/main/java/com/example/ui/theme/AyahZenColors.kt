@@ -3,7 +3,6 @@ package com.example.ui.theme
 import androidx.compose.ui.graphics.Color
 
 object AyahZenColors {
-    // Core Brand Palette
     val PureBlack = Color(0xFF000000)
     val DeepCharcoal = Color(0xFF121212)
     val ElevatedCharcoal = Color(0xFF1A1A1A)
