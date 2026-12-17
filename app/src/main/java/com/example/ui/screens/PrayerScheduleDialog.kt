@@ -36,7 +36,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
-import com.example.data.LocationHelper
 import com.example.data.PrayerScheduleDayState
 import com.example.data.PrayerTimeSource
 import com.example.data.UserSettings
@@ -65,14 +64,13 @@ internal fun DailyPrayerScheduleDialog(
     currentPrayerName: String,
     onSelectDayOffset: (Int) -> Unit,
     onRefresh: () -> Unit,
-    onOpenLocationSettings: () -> Unit,
+    onOpenPrayerSettings: () -> Unit,
     onOpenTracker: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val tokens = AyahZenThemeTokens.colors
     val prayerTimes = scheduleDay.prayerTimes
     val activeMethod = prayerTimes.calculationMethod.ifBlank { settings.calculationMethod }
-    val activeTz = prayerTimes.timezone
     val isToday = scheduleDay.dayOffset == 0
     val relativeLabel = when (scheduleDay.dayOffset) {
         0 -> stringResource(R.string.prayer_schedule_today)
@@ -173,21 +171,19 @@ internal fun DailyPrayerScheduleDialog(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "${prayerTimes.location} • $activeTz (${LocationHelper.formatUtcOffset(activeTz)})",
-                        style = AyahZenTypography.monoTabular.copy(fontSize = 11.sp),
-                        color = tokens.textMuted,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (settings.hasCoordinates) {
-                        Text(
-                            text = String.format(Locale.US, "%.4f°, %.4f°", settings.latitude, settings.longitude),
-                            style = AyahZenTypography.monoTabular.copy(fontSize = 10.sp),
-                            color = tokens.textMuted,
-                            maxLines = 1
+                Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(modifier = Modifier.testTag("schedule_source_badge")) {
+                        DotMatrixBadge(
+                            text = prayerSourceLabel(prayerTimes.source),
+                            accentRed = prayerTimes.source == PrayerTimeSource.API_LIVE
                         )
+                    }
+                    if (prayerTimes.isHighLatitudeAdjusted) {
+                        DotMatrixBadge(text = "HIGH LATITUDE: ${settings.highLatitudeRule.label}")
                     }
                 }
                 if (settings.hasCoordinates) {
@@ -212,30 +208,6 @@ internal fun DailyPrayerScheduleDialog(
                         }
                     }
                 }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(modifier = Modifier.testTag("schedule_source_badge")) {
-                    DotMatrixBadge(
-                        text = prayerSourceLabel(prayerTimes.source),
-                        accentRed = prayerTimes.source == PrayerTimeSource.API_LIVE
-                    )
-                }
-                if (prayerTimes.isHighLatitudeAdjusted) {
-                    DotMatrixBadge(text = "HIGH-LAT: ${settings.highLatitudeRule.label}")
-                }
-            }
-
-            if (!prayerTimes.isLocationAvailable) {
-                Text(
-                    text = stringResource(R.string.prayer_schedule_estimated_hint),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = tokens.signalRed
-                )
             }
             if (!scheduleDay.statusNote.isNullOrBlank()) {
                 Text(
@@ -356,9 +328,9 @@ internal fun DailyPrayerScheduleDialog(
                     .defaultMinSize(minHeight = 48.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .border(1.dp, tokens.borderSubtle, RoundedCornerShape(10.dp))
-                    .clickable(onClick = onOpenLocationSettings)
+                    .clickable(onClick = onOpenPrayerSettings)
                     .padding(horizontal = 12.dp)
-                    .testTag("schedule_location_settings_button"),
+                    .testTag("schedule_prayer_settings_button"),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -370,7 +342,7 @@ internal fun DailyPrayerScheduleDialog(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = stringResource(R.string.prayer_schedule_location_action),
+                    text = stringResource(R.string.prayer_schedule_method_action),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )

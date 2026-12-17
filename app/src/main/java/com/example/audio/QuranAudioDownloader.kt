@@ -42,10 +42,8 @@ class QuranAudioDownloader(
     private val _downloadStates = MutableStateFlow<Map<Int, SurahDownloadState>>(emptyMap())
     val downloadStates: StateFlow<Map<Int, SurahDownloadState>> = _downloadStates.asStateFlow()
 
-    fun localAyahFile(reciterId: String, surahNumber: Int, ayahInSurah: Int): File {
-        val dir = File(appContext.filesDir, "quran_audio/$reciterId/$surahNumber")
-        return File(dir, "$ayahInSurah.mp3")
-    }
+    fun localAyahFile(reciterId: String, surahNumber: Int, ayahInSurah: Int): File =
+        Companion.localAyahFile(appContext, reciterId, surahNumber, ayahInSurah)
 
     fun isAyahDownloaded(reciterId: String, surahNumber: Int, ayahInSurah: Int): Boolean {
         val file = localAyahFile(reciterId, surahNumber, ayahInSurah)
@@ -241,6 +239,17 @@ class QuranAudioDownloader(
     private fun jobKey(reciterId: String, surahNumber: Int): String = "$reciterId:$surahNumber"
 
     companion object {
-        private const val MIN_AUDIO_BYTES = 128L
+        internal const val MIN_AUDIO_BYTES = 128L
+
+        internal fun localAyahFile(
+            context: Context,
+            reciterId: String,
+            surahNumber: Int,
+            ayahInSurah: Int
+        ): File {
+            val base = (context.applicationContext ?: context).filesDir
+            val dir = File(base, "quran_audio/$reciterId/$surahNumber")
+            return File(dir, "$ayahInSurah.mp3")
+        }
     }
 }

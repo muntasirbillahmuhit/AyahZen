@@ -123,7 +123,7 @@ fun SplashScreen(
         ) {
             DotMatrixProgressBar(progress = progress.value, segments = 16)
             Text(
-                text = "MINIMALIST ISLAMIC OS // V2.0",
+                text = "MINIMALIST ISLAMIC COMPANION",
                 style = AyahZenTypography.dotLabel,
                 color = AyahZenColors.ConcreteGray.copy(alpha = 0.7f)
             )

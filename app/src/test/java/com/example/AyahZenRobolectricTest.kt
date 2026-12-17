@@ -86,8 +86,19 @@ class AyahZenRobolectricTest {
         composeRule.onNodeWithTag("nav_qibla").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("qibla_screen").assertIsDisplayed()
-        composeRule.onNodeWithTag("qibla_sync_gps_button").assertIsDisplayed()
         composeRule.onNodeWithTag("qibla_compass_dial").assertIsDisplayed()
+        composeRule.onNodeWithTag("qibla_status_text").assertExists()
+        composeRule.onNodeWithTag("qibla_direction_value").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("qibla_heading_value").assertExists()
+        composeRule.onNodeWithTag("qibla_distance_value").assertExists()
+        composeRule.onNodeWithTag("qibla_sync_gps_button").assertDoesNotExist()
+        composeRule.onNodeWithTag("qibla_location_prompt_card").assertDoesNotExist()
+        composeRule.onNodeWithTag("qibla_location_setup_button").assertDoesNotExist()
+        composeRule.onNodeWithTag("qibla_calibrate_button").assertDoesNotExist()
+        composeRule.onNodeWithText("MAG DECLINATION", ignoreCase = true).assertDoesNotExist()
+        composeRule.onNodeWithText("MAGNETOMETER", substring = true, ignoreCase = true).assertDoesNotExist()
+        composeRule.onNodeWithText("Qibla Radar", ignoreCase = true).assertDoesNotExist()
+        composeRule.onNodeWithText("SENSOR", substring = true, ignoreCase = true).assertDoesNotExist()
 
         // 5. Navigate to Tools -> Digital Tasbeeh and increment counter
         composeRule.onNodeWithTag("nav_tools").performClick()
@@ -135,38 +146,43 @@ class AyahZenRobolectricTest {
         composeRule.waitForIdle()
         assertEquals(com.example.data.ThemeMode.LIGHT, viewModel.uiState.value.settings.themeMode)
 
-        // Back to category list -> verify Location uses GPS & Manual Entry (no City Preset)
+        // Back to category list -> verify Location & Notifications are removed and Prayer Calculation remains
         composeRule.onNodeWithTag("topbar_back_button").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("settings_category_list").assertIsDisplayed()
-        composeRule.onNodeWithTag("settings_category_location").performClick()
+        composeRule.onNodeWithText("05 // CATEGORIES").assertExists()
+        composeRule.onNodeWithText("SYSTEM MODULES", substring = true).assertDoesNotExist()
+        assertEquals(5, com.example.ui.screens.SettingsCategory.entries.size)
+        composeRule.onNodeWithTag("settings_category_location").assertDoesNotExist()
+        composeRule.onNodeWithTag("settings_detail_location").assertDoesNotExist()
+        composeRule.onNodeWithTag("settings_category_notifications").assertDoesNotExist()
+        composeRule.onNodeWithTag("settings_detail_notifications").assertDoesNotExist()
+        composeRule.onNodeWithTag("settings_category_prayer_calculation").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("settings_detail_location").assertIsDisplayed()
-        composeRule.onNodeWithTag("settings_detail_location").performScrollToKey("location_gps_card")
-        composeRule.onNodeWithTag("settings_gps_button").assertIsDisplayed()
-        composeRule.onNodeWithTag("settings_manual_location_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_detail_prayer_calculation").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_detail_prayer_calculation").performScrollToKey("prayer_calculation_card")
+        composeRule.onNodeWithTag("settings_calculation_method_button").assertIsDisplayed()
+        composeRule.onNodeWithText("Aladhan", substring = true, ignoreCase = true).assertDoesNotExist()
+        composeRule.onNodeWithText("API", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithTag("settings_gps_button").assertDoesNotExist()
+        composeRule.onNodeWithTag("settings_manual_location_button").assertDoesNotExist()
         composeRule.onNodeWithTag("settings_city_picker_button").assertDoesNotExist()
-
-        // Back to category list -> verify Notifications has no test alert preview/button
-        composeRule.onNodeWithTag("topbar_back_button").performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("settings_category_list").performScrollToKey("notifications")
-        composeRule.onNodeWithTag("settings_category_notifications").performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("settings_detail_notifications").assertIsDisplayed()
-        composeRule.onNodeWithTag("settings_test_alert_button").assertDoesNotExist()
 
         // Verify Privacy & Permissions category is hidden
         composeRule.onNodeWithTag("settings_category_privacy").assertDoesNotExist()
         composeRule.onNodeWithTag("settings_detail_privacy").assertDoesNotExist()
 
-        // Back to category list -> scroll to About AyahZen category, verify no Privacy Policy, and test Replay Onboarding
+        // Back to category list -> scroll to About AyahZen category, verify no Privacy Policy or stack details, and test Replay Onboarding
         composeRule.onNodeWithTag("topbar_back_button").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("settings_category_list").performScrollToKey("about")
         composeRule.onNodeWithTag("settings_category_about").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("settings_detail_about").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_detail_about").performScrollToKey("about_info")
+        composeRule.onNodeWithText("ARCHITECTURE").assertDoesNotExist()
+        composeRule.onNodeWithText("Kotlin", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("Jetpack Compose", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("PRIVACY POLICY").assertDoesNotExist()
         composeRule.onNodeWithTag("settings_detail_about").performScrollToKey("about_actions")
         composeRule.onNodeWithTag("replay_onboarding_button").performClick()
@@ -290,13 +306,15 @@ class AyahZenRobolectricTest {
         val viewModel = AyahZenViewModel(app)
         viewModel.completeOnboarding()
 
+        val openPlayerSignal = androidx.compose.runtime.mutableIntStateOf(0)
         composeRule.setContent {
             val state by viewModel.uiState.collectAsState()
             AyahZenTheme(themeMode = state.settings.themeMode) {
                 AyahZenAppRoot(
                     viewModel = viewModel,
                     uiState = state,
-                    skipSplashForTest = true
+                    skipSplashForTest = true,
+                    openPlayerSignal = openPlayerSignal.intValue
                 )
             }
         }
@@ -312,8 +330,11 @@ class AyahZenRobolectricTest {
         }
         composeRule.waitForIdle()
 
-        // Mini player should appear with Surah 1 Ayah 2
+        // Mini player should appear with Surah 1 Ayah 2 and transport/close controls
         composeRule.onNodeWithTag("quran_mini_player").assertIsDisplayed()
+        composeRule.onNodeWithTag("mini_player_play_pause_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("mini_player_next_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("mini_player_close_button").assertIsDisplayed()
         assertEquals(1, viewModel.recitationState.value.currentSurahNumber)
         assertEquals(2, viewModel.recitationState.value.currentAyahInSurah)
 
@@ -364,6 +385,21 @@ class AyahZenRobolectricTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("quran_mini_player").assertIsDisplayed()
         composeRule.onNodeWithTag("quran_full_player").assertDoesNotExist()
+
+        // Notification tap signal reopens full player when a track is active
+        composeRule.runOnIdle { openPlayerSignal.intValue += 1 }
+        composeRule.mainClock.advanceTimeBy(600L)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("quran_full_player").assertIsDisplayed()
+
+        // Collapse again and tap close button to stop playback and dismiss mini player
+        composeRule.onNodeWithTag("full_player_collapse_button").performClick()
+        composeRule.mainClock.advanceTimeBy(600L)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("mini_player_close_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("quran_mini_player").assertDoesNotExist()
+        org.junit.Assert.assertFalse(viewModel.recitationState.value.hasActiveTrack)
 
         // Test auto-navigation to next Surah when repeat mode is OFF
         val nextSurah = com.example.audio.RecitationNavigator.nextSurahOnCompletion(
@@ -497,6 +533,30 @@ class AyahZenRobolectricTest {
 
         composeRule.onNodeWithTag("player_select_translators_button").performScrollTo().performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithText("SINGLE TRANSLATION • 8 SOURCES").assertExists()
+        composeRule.onNodeWithTag("translator_lang_filter_all").assertExists()
+        composeRule.onNodeWithTag("translator_lang_filter_bn").assertExists()
+        composeRule.onNodeWithTag("translator_lang_filter_en").assertExists()
+        listOf("ur", "id", "tr", "fr", "es", "hi", "ms", "ru").forEach { code ->
+            composeRule.onNodeWithTag("translator_lang_filter_$code").assertDoesNotExist()
+        }
+        listOf("Urdu", "Indonesian", "Turkish", "French", "Spanish", "Hindi", "Malay", "Russian").forEach { lang ->
+            composeRule.onNodeWithText(lang, substring = true, ignoreCase = true).assertDoesNotExist()
+        }
+        // Filter to English -> shows English translators and hides Bangla
+        composeRule.onNodeWithTag("translator_lang_filter_en").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("translator_picker_list").performScrollToKey("sahih")
+        composeRule.onNodeWithTag("translator_option_sahih").assertExists()
+        composeRule.onNodeWithTag("translator_option_muhiuddin").assertDoesNotExist()
+        // Filter to Bangla -> shows all Bangla translators and hides English
+        composeRule.onNodeWithTag("translator_lang_filter_bn").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("translator_option_sahih").assertDoesNotExist()
+        composeRule.onNodeWithTag("translator_picker_list").performScrollToKey("taisirul")
+        composeRule.onNodeWithTag("translator_option_taisirul").assertExists()
+        composeRule.onNodeWithTag("translator_picker_list").performScrollToKey("zakaria")
+        composeRule.onNodeWithTag("translator_option_zakaria").assertExists()
         composeRule.onNodeWithTag("translator_picker_list").performScrollToKey("muhiuddin")
         composeRule.onNodeWithTag("translator_option_muhiuddin").performClick()
         composeRule.waitForIdle()
@@ -542,6 +602,9 @@ class AyahZenRobolectricTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("settings_translation_source_button").performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithText("SINGLE TRANSLATION • 8 SOURCES").assertExists()
+        composeRule.onNodeWithTag("translator_lang_filter_ur").assertDoesNotExist()
+        composeRule.onNodeWithTag("translator_option_ur_jalandhry").assertDoesNotExist()
         composeRule.onNodeWithTag("translator_picker_list").performScrollToKey("clear_quran")
         composeRule.onNodeWithTag("translator_option_clear_quran").performClick()
         composeRule.waitForIdle()
@@ -687,7 +750,7 @@ class AyahZenRobolectricTest {
     }
 
     @Test
-    fun `home and qibla deep-link to location settings and manual coordinates preserve custom timezone`() {
+    fun `location ui is hidden while schedule deep-links to prayer calculation and backend coordinates persist`() {
         val app = ApplicationProvider.getApplicationContext<Application>()
         app.getSharedPreferences("ayahzen_prefs", Context.MODE_PRIVATE).edit().clear().commit()
         val originalTz = java.util.TimeZone.getDefault()
@@ -708,29 +771,20 @@ class AyahZenRobolectricTest {
             }
             composeRule.waitForIdle()
 
-            // Home shows direct USE GPS button when location is unset and deep-links to Location settings
-            composeRule.onNodeWithTag("home_use_gps_button").assertIsDisplayed()
-            composeRule.onNodeWithTag("home_location_chip").performClick()
-            composeRule.mainClock.advanceTimeBy(350L)
-            composeRule.waitForIdle()
-            composeRule.onNodeWithTag("settings_detail_location").assertIsDisplayed()
+            // Home hides location chip and GPS button
+            composeRule.onNodeWithTag("home_use_gps_button").assertDoesNotExist()
+            composeRule.onNodeWithTag("home_location_chip").assertDoesNotExist()
 
-            // Back returns to root category list
-            composeRule.onNodeWithTag("topbar_back_button").performClick()
-            composeRule.mainClock.advanceTimeBy(350L)
-            composeRule.waitForIdle()
-            composeRule.onNodeWithTag("settings_category_list").assertIsDisplayed()
-
-            // Qibla shows unset-location prompt card and deep-links to Location settings
+            // Qibla hides GPS action and location prompt card while keeping the compass dial
             composeRule.onNodeWithTag("nav_qibla").performClick()
             composeRule.mainClock.advanceTimeBy(350L)
             composeRule.waitForIdle()
-            composeRule.onNodeWithTag("qibla_location_prompt_card").performScrollTo().assertIsDisplayed().performClick()
-            composeRule.mainClock.advanceTimeBy(350L)
-            composeRule.waitForIdle()
-            composeRule.onNodeWithTag("settings_detail_location").assertIsDisplayed()
+            composeRule.onNodeWithTag("qibla_compass_dial").assertIsDisplayed()
+            composeRule.onNodeWithTag("qibla_sync_gps_button").assertDoesNotExist()
+            composeRule.onNodeWithTag("qibla_location_prompt_card").assertDoesNotExist()
+            composeRule.onNodeWithTag("qibla_location_setup_button").assertDoesNotExist()
 
-            // Apply manual New York coordinates via ViewModel & verify Qibla prompt disappears and timezone persists
+            // Backend coordinates & custom timezone remain functional and persisted
             composeRule.runOnIdle {
                 viewModel.updateSettings(
                     viewModel.uiState.value.settings.copy(
@@ -749,28 +803,34 @@ class AyahZenRobolectricTest {
             assertEquals("America/New_York", com.example.data.PreferencesRepository(app).loadSettings().timezone)
             org.junit.Assert.assertTrue(viewModel.uiState.value.qiblaBearing in 57.0..60.0)
 
-            // ICU-based country timezone lookup resolves Japan accurately
+            // ICU-based country timezone lookup resolves Japan & India accurately
             assertEquals("Asia/Tokyo", LocationHelper.suggestTimeZone(139.6917, "JP", "UTC"))
             assertEquals("Asia/Kolkata", LocationHelper.suggestTimeZone(77.2090, "IN", "UTC"))
 
-            // Return to Qibla -> prompt card is gone once coordinates are set
-            composeRule.onNodeWithTag("nav_qibla").performClick()
-            composeRule.mainClock.advanceTimeBy(350L)
-            composeRule.waitForIdle()
-            composeRule.onNodeWithTag("qibla_location_prompt_card").assertDoesNotExist()
+            // Qibla updates bearing and distance from backend without rendering location or calibration clutter
             composeRule.onNodeWithText("58° NE").assertExists()
+            composeRule.onNodeWithTag("qibla_distance_value").assertExists()
+            composeRule.onNodeWithTag("qibla_calibrate_button").assertDoesNotExist()
+            composeRule.onNodeWithText("New York, USA", substring = true).assertDoesNotExist()
 
-            // Return to Home -> open full schedule dialog and verify extended times (IMSAK)
+            // Return to Home -> open schedule dialog and deep-link to Prayer Calculation settings
             composeRule.onNodeWithTag("nav_home").performClick()
             composeRule.mainClock.advanceTimeBy(350L)
             composeRule.waitForIdle()
             composeRule.onNodeWithTag("home_use_gps_button").assertDoesNotExist()
+            composeRule.onNodeWithTag("home_location_chip").assertDoesNotExist()
             composeRule.onNodeWithTag("home_screen").performScrollToIndex(2)
             composeRule.waitForIdle()
             composeRule.onNodeWithTag("home_next_prayer_card").performClick()
             composeRule.waitForIdle()
             composeRule.onNodeWithText("Daily Prayer Schedule").assertIsDisplayed()
             composeRule.onNodeWithText("IMSAK", ignoreCase = true).assertExists()
+            composeRule.onNodeWithText("New York, USA", substring = true).assertDoesNotExist()
+            composeRule.onNodeWithTag("schedule_location_settings_button").assertDoesNotExist()
+            composeRule.onNodeWithTag("schedule_prayer_settings_button").performScrollTo().performClick()
+            composeRule.mainClock.advanceTimeBy(350L)
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("settings_detail_prayer_calculation").assertIsDisplayed()
         } finally {
             java.util.TimeZone.setDefault(originalTz)
         }
@@ -963,11 +1023,15 @@ class AyahZenRobolectricTest {
             composeRule.onNodeWithTag("home_screen").performScrollToIndex(2)
             composeRule.waitForIdle()
             composeRule.onNodeWithTag("home_refresh_prayers_button").assertExists()
-            composeRule.onNodeWithTag("home_prayer_source_label").assertExists()
+            composeRule.onNodeWithTag("home_prayer_source_label").assertTextEquals("SAVED")
+            composeRule.onNodeWithText("API", substring = true).assertDoesNotExist()
+            composeRule.onNodeWithText("Aladhan", substring = true, ignoreCase = true).assertDoesNotExist()
             composeRule.onNodeWithTag("home_next_prayer_card").performClick()
             composeRule.waitForIdle()
 
             composeRule.onNodeWithTag("schedule_source_badge").assertExists()
+            composeRule.onNode(hasText("SAVED") and hasAnyAncestor(isDialog())).assertExists()
+            composeRule.onNode(hasText("API", substring = true) and hasAnyAncestor(isDialog())).assertDoesNotExist()
             composeRule.onNodeWithText("TODAY").assertIsDisplayed()
             composeRule.onNode(hasText("05:17") and hasAnyAncestor(isDialog())).assertExists()
             composeRule.onNodeWithText("FIRST THIRD OF NIGHT").assertExists()

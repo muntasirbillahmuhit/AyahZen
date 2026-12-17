@@ -27,9 +27,6 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.LightMode
-import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.MyLocation
-import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -67,8 +64,6 @@ object AyahZenIcons {
     val ChevronLeft = Icons.AutoMirrored.Outlined.KeyboardArrowLeft
     val ChevronRight = Icons.AutoMirrored.Outlined.KeyboardArrowRight
     val Search = Icons.Outlined.Search
-    val Location = Icons.Outlined.LocationOn
-    val Gps = Icons.Outlined.MyLocation
     val Hadith = Icons.AutoMirrored.Outlined.MenuBook
     val Dua = Icons.Outlined.FavoriteBorder
     val Names = Icons.Outlined.AutoAwesome
@@ -81,7 +76,6 @@ object AyahZenIcons {
     val BookmarkFilled = Icons.Outlined.Bookmark
     val BookmarkOutline = Icons.Outlined.BookmarkBorder
     val Clock = Icons.Outlined.Schedule
-    val Notification = Icons.Outlined.NotificationsNone
     val Tune = Icons.Outlined.Tune
     val Dark = Icons.Outlined.DarkMode
     val Light = Icons.Outlined.LightMode

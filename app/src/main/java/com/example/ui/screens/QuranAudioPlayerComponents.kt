@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -29,6 +30,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.*
 import com.example.ui.designsystem.AyahZenIcons
 import com.example.ui.theme.AyahZenThemeTokens
@@ -39,7 +41,9 @@ import java.util.Locale
 fun QuranMiniPlayer(
     recitationState: RecitationState,
     onTogglePlayPause: () -> Unit,
+    onSkipPrevious: () -> Unit = {},
     onSkipNext: () -> Unit,
+    onClose: () -> Unit = {},
     onExpand: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -70,94 +74,133 @@ fun QuranMiniPlayer(
                 )
             }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val showPreviousAction = maxWidth >= 420.dp
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 14.dp, end = 2.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 4.dp)
                     ) {
-                        if (recitationState.isBuffering) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(11.dp),
-                                color = tokens.signalRed,
-                                strokeWidth = 1.5.dp
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            if (recitationState.isBuffering) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(11.dp),
+                                    color = tokens.signalRed,
+                                    strokeWidth = 1.5.dp
+                                )
+                            } else if (recitationState.isPlaying) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(tokens.signalRed)
+                                )
+                            }
+                            Text(
+                                text = recitationState.currentSurahName,
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onBackground,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
                             )
-                        } else if (recitationState.isPlaying) {
-                            Box(
-                                modifier = Modifier
-                                    .size(6.dp)
-                                    .clip(CircleShape)
-                                    .background(tokens.signalRed)
+                            Text(
+                                text = "$surahNum:${recitationState.currentAyahInSurah}",
+                                style = AyahZenTypography.monoTabular.copy(fontSize = 11.sp),
+                                color = tokens.textMuted,
+                                maxLines = 1
                             )
                         }
+                        val subtitle = if (recitationState.isCurrentOffline) {
+                            "${recitationState.selectedReciter.name} · Offline"
+                        } else {
+                            recitationState.selectedReciter.name
+                        }
                         Text(
-                            text = recitationState.currentSurahName,
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.onBackground,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-                        Text(
-                            text = "$surahNum:${recitationState.currentAyahInSurah}",
-                            style = AyahZenTypography.monoTabular.copy(fontSize = 11.sp),
+                            text = subtitle,
+                            style = MaterialTheme.typography.labelSmall,
                             color = tokens.textMuted,
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
-                    val subtitle = if (recitationState.isCurrentOffline) {
-                        "${recitationState.selectedReciter.name} · Offline"
-                    } else {
-                        recitationState.selectedReciter.name
-                    }
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = tokens.textMuted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
 
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .clickable(role = Role.Button, onClick = onTogglePlayPause)
-                        .testTag("mini_player_play_pause_button"),
-                    contentAlignment = Alignment.Center
-                ) {
+                    if (showPreviousAction) {
+                        IconButton(
+                            onClick = onSkipPrevious,
+                            modifier = Modifier.testTag("mini_player_prev_button")
+                        ) {
+                            Icon(
+                                imageVector = AyahZenIcons.SkipPrevious,
+                                contentDescription = stringResource(R.string.recitation_action_previous),
+                                tint = MaterialTheme.colorScheme.onBackground,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
-                            .background(tokens.signalRed),
+                            .clickable(role = Role.Button, onClick = onTogglePlayPause)
+                            .testTag("mini_player_play_pause_button"),
                         contentAlignment = Alignment.Center
                     ) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(tokens.signalRed),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (recitationState.isPlaying) AyahZenIcons.Pause else AyahZenIcons.Play,
+                                contentDescription = stringResource(
+                                    if (recitationState.isPlaying) {
+                                        R.string.recitation_action_pause
+                                    } else {
+                                        R.string.recitation_action_play
+                                    }
+                                ),
+                                tint = MaterialTheme.colorScheme.onSecondary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+
+                    IconButton(
+                        onClick = onSkipNext,
+                        modifier = Modifier.testTag("mini_player_next_button")
+                    ) {
                         Icon(
-                            imageVector = if (recitationState.isPlaying) AyahZenIcons.Pause else AyahZenIcons.Play,
-                            contentDescription = if (recitationState.isPlaying) "Pause" else "Play",
-                            tint = MaterialTheme.colorScheme.onSecondary,
+                            imageVector = AyahZenIcons.SkipNext,
+                            contentDescription = stringResource(R.string.recitation_action_next),
+                            tint = MaterialTheme.colorScheme.onBackground,
                             modifier = Modifier.size(20.dp)
                         )
                     }
-                }
 
-                IconButton(
-                    onClick = onSkipNext,
-                    modifier = Modifier.testTag("mini_player_next_button")
-                ) {
-                    Icon(
-                        imageVector = AyahZenIcons.SkipNext,
-                        contentDescription = "Next Ayah",
-                        tint = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.size(22.dp)
-                    )
+                    IconButton(
+                        onClick = onClose,
+                        modifier = Modifier.testTag("mini_player_close_button")
+                    ) {
+                        Icon(
+                            imageVector = AyahZenIcons.Close,
+                            contentDescription = stringResource(R.string.recitation_action_close),
+                            tint = tokens.textMuted,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
         }
@@ -382,7 +425,7 @@ fun QuranFullPlayerOverlay(
                                             )
                                         }
                                         Text(
-                                            text = if (recitationState.isBuffering) "BUFFERING" else "$targetAyah / $targetTotal",
+                                            text = if (recitationState.isBuffering) "LOADING" else "$targetAyah / $targetTotal",
                                             style = AyahZenTypography.monoTabular.copy(fontSize = 11.sp),
                                             color = if (recitationState.isBuffering) tokens.signalRed else tokens.textMuted
                                         )
@@ -497,7 +540,7 @@ fun QuranFullPlayerOverlay(
 
                         if (!recitationState.errorMessage.isNullOrBlank()) {
                             Text(
-                                text = recitationState.errorMessage,
+                                text = friendlyPlaybackError(recitationState.errorMessage),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = tokens.signalRed,
                                 modifier = Modifier
@@ -822,8 +865,7 @@ private fun fallbackBundledTranslation(
         author = edition.author,
         language = edition.language,
         text = text,
-        languageName = edition.languageName,
-        isRtl = edition.isRtl
+        languageName = edition.languageName
     )
 }
 
@@ -858,9 +900,9 @@ private fun PlayerTranslationRow(
                     style = MaterialTheme.typography.bodyLarge.copy(
                         fontSize = 15.sp,
                         lineHeight = 24.sp,
-                        textDirection = if (edition.isRtl) TextDirection.Rtl else TextDirection.Ltr
+                        textDirection = TextDirection.Ltr
                     ),
-                    textAlign = if (edition.isRtl) TextAlign.End else TextAlign.Start,
+                    textAlign = TextAlign.Start,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -874,7 +916,7 @@ private fun PlayerTranslationRow(
             }
             else -> {
                 Text(
-                    text = "Unavailable offline or from source.",
+                    text = "Translation unavailable right now.",
                     style = MaterialTheme.typography.bodySmall,
                     color = tokens.textMuted
                 )
@@ -912,9 +954,9 @@ internal fun TranslationEditionCard(
                         text = item.text,
                         style = MaterialTheme.typography.bodyMedium.copy(
                             lineHeight = 22.sp,
-                            textDirection = if (edition.isRtl) TextDirection.Rtl else TextDirection.Ltr
+                            textDirection = TextDirection.Ltr
                         ),
-                        textAlign = if (edition.isRtl) TextAlign.End else TextAlign.Start,
+                        textAlign = TextAlign.Start,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -928,13 +970,21 @@ internal fun TranslationEditionCard(
                 }
                 else -> {
                     Text(
-                        text = "Currently unavailable offline or from source.",
+                        text = "Translation unavailable right now.",
                         style = MaterialTheme.typography.bodySmall,
                         color = tokens.textMuted
                     )
                 }
             }
         }
+    }
+}
+
+private fun friendlyPlaybackError(raw: String): String {
+    return if (raw.contains("download", ignoreCase = true) || raw.contains("stream", ignoreCase = true)) {
+        "Unable to play recitation. Check your connection or save the Surah for offline listening."
+    } else {
+        "Unable to play audio right now. Please try again."
     }
 }
 

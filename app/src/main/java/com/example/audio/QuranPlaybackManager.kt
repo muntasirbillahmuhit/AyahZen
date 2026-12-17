@@ -2,14 +2,14 @@ package com.example.audio
 
 import android.content.ComponentName
 import android.content.Context
-import android.net.Uri
 import android.os.Bundle
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.session.MediaController
+import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
 import com.example.data.Ayah
 import com.example.data.RecitationRepeatMode
@@ -50,7 +50,8 @@ class QuranPlaybackManager(
     initialReciter: Reciter,
     initialRepeatMode: RecitationRepeatMode,
     initialAutoPlayNextSurah: Boolean = true,
-    initialTranslationKey: String = TranslationCatalog.defaultKey
+    initialTranslationKey: String = TranslationCatalog.defaultKey,
+    private val onRepeatModeChangedFromPlayer: ((RecitationRepeatMode) -> Unit)? = null
 ) {
     private val appContext = context.applicationContext ?: context
     private val _recitationState = MutableStateFlow(
@@ -79,6 +80,7 @@ class QuranPlaybackManager(
     private var desiredPlayWhenReady: Boolean = false
     private var pendingQueueReload: Boolean = false
     private var pendingSeekPositionMs: Long? = null
+    private var isLoadingQueue: Boolean = false
 
     internal var controllerCreationCount: Int = 0
         private set
@@ -114,14 +116,22 @@ class QuranPlaybackManager(
                 mediaController = null
                 controllerFuture = null
                 isControllerConnecting = false
-                loadedSurahNumber = null
-                loadedReciterId = null
-                loadedAyahCount = 0
-                pendingQueueReload = currentSurah != null
-                desiredPlayWhenReady = false
-                progressJob?.cancel()
-                progressJob = null
-                _recitationState.update { it.copy(isPlaying = false, isBuffering = false) }
+                QuranAudioService.isUiControllerAttached = false
+                val hadDesiredPlayback = desiredPlayWhenReady
+                if (QuranAudioService.wasStoppedExplicitly ||
+                    (!QuranAudioService.hasLoadedMedia && !hadDesiredPlayback)
+                ) {
+                    clearActiveTrackState()
+                } else {
+                    loadedSurahNumber = null
+                    loadedReciterId = null
+                    loadedAyahCount = 0
+                    pendingQueueReload = currentSurah != null
+                    desiredPlayWhenReady = false
+                    progressJob?.cancel()
+                    progressJob = null
+                    _recitationState.update { it.copy(isPlaying = false, isBuffering = false) }
+                }
             }
         }
     }
@@ -178,13 +188,29 @@ class QuranPlaybackManager(
             }
         }
 
+        override fun onRepeatModeChanged(repeatMode: Int) {
+            val mapped = QuranAudioService.fromPlayerRepeatMode(repeatMode)
+            if (_recitationState.value.repeatMode != mapped) {
+                _recitationState.update { it.copy(repeatMode = mapped) }
+                onRepeatModeChangedFromPlayer?.invoke(mapped)
+            }
+        }
+
+        override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+            if (isLoadingQueue || pendingQueueReload) return
+            val player = connectedPlayer() ?: return
+            if (player.mediaItemCount == 0 && _recitationState.value.currentSurahNumber != null) {
+                clearActiveTrackState()
+            }
+        }
+
         override fun onPlayerError(error: PlaybackException) {
             desiredPlayWhenReady = false
             _recitationState.update {
                 it.copy(
                     isPlaying = false,
                     isBuffering = false,
-                    errorMessage = "Unable to stream Ayah audio. Check connection or download for offline listening."
+                    errorMessage = "Unable to play Ayah audio. Check connection or download for offline listening."
                 )
             }
         }
@@ -198,14 +224,67 @@ class QuranPlaybackManager(
         if (isReleased || isRobolectricWithoutPlayer || testPlayerOverride != null) return
         val existing = mediaController
         if (existing != null && existing.isConnected) {
-            if (currentSurah == null && existing.mediaItemCount > 0) {
+            QuranAudioService.isUiControllerAttached = true
+            if (existing.mediaItemCount == 0) {
+                if (currentSurah != null && !pendingQueueReload && !isLoadingQueue) {
+                    clearActiveTrackState()
+                }
+                return
+            }
+            val identity = QuranMediaItemFactory.parseIdentity(
+                existing.currentMediaItem,
+                existing.currentMediaItemIndex
+            )
+            val state = _recitationState.value
+            val playerRepeat = QuranAudioService.fromPlayerRepeatMode(existing.repeatMode)
+            val playerBuffering = existing.playbackState == Player.STATE_BUFFERING
+            val surahDrifted = currentSurah == null ||
+                (identity != null && identity.surahNumber != currentSurah?.number)
+            val reciterDrifted = identity?.reciterId != null &&
+                identity.reciterId != state.selectedReciter.id
+            if (surahDrifted || reciterDrifted) {
                 restoreActiveSession(existing)
+                return
+            }
+            if (identity != null && identity.ayahInSurah != state.currentAyahInSurah) {
+                syncCurrentMediaMetadata()
+            }
+            if (state.isPlaying != existing.isPlaying ||
+                state.isBuffering != playerBuffering ||
+                state.repeatMode != playerRepeat
+            ) {
+                _recitationState.update {
+                    it.copy(
+                        isPlaying = existing.isPlaying,
+                        isBuffering = playerBuffering,
+                        repeatMode = playerRepeat
+                    )
+                }
+                if (state.repeatMode != playerRepeat) {
+                    onRepeatModeChangedFromPlayer?.invoke(playerRepeat)
+                }
+            }
+            desiredPlayWhenReady = existing.isPlaying || existing.playWhenReady
+            syncProgressOnce()
+            if (existing.isPlaying) {
+                startProgressPolling()
+            } else {
+                progressJob?.cancel()
+                progressJob = null
             }
             return
         }
         if (isControllerConnecting) return
         if (QuranAudioService.hasActiveSession && QuranAudioService.hasLoadedMedia) {
             ensureControllerConnected()
+        } else if (QuranAudioService.wasStoppedExplicitly &&
+            !QuranAudioService.hasLoadedMedia &&
+            currentSurah != null &&
+            !pendingQueueReload &&
+            !isLoadingQueue &&
+            !desiredPlayWhenReady
+        ) {
+            clearActiveTrackState()
         }
     }
 
@@ -262,7 +341,12 @@ class QuranPlaybackManager(
         positionMs: Long,
         autoPlay: Boolean
     ) {
-        val mediaItems = buildMediaItems(surah, reciter)
+        val mediaItems = QuranMediaItemFactory.buildSurahQueue(
+            context = appContext,
+            surah = surah,
+            reciter = reciter,
+            selectedTranslationKey = selectedTranslationKey
+        )
         if (mediaItems.isEmpty()) return
         val startIndex = (startAyahInSurah - 1).coerceIn(0, mediaItems.lastIndex)
         loadedSurahNumber = surah.number
@@ -274,13 +358,18 @@ class QuranPlaybackManager(
         queueLoadCount++
         lastActivePlayerIdentity = System.identityHashCode(player)
 
-        applyRepeatModeToPlayer(player, _recitationState.value.repeatMode)
-        player.setMediaItems(mediaItems, startIndex, positionMs.coerceAtLeast(0L))
-        player.prepare()
-        if (autoPlay) {
-            player.play()
-        } else {
-            player.pause()
+        isLoadingQueue = true
+        try {
+            applyRepeatModeToPlayer(player, _recitationState.value.repeatMode)
+            player.setMediaItems(mediaItems, startIndex, positionMs.coerceAtLeast(0L))
+            player.prepare()
+            if (autoPlay) {
+                player.play()
+            } else {
+                player.pause()
+            }
+        } finally {
+            isLoadingQueue = false
         }
     }
 
@@ -300,6 +389,7 @@ class QuranPlaybackManager(
         }
 
         currentSurah = surah
+        QuranAudioService.wasStoppedExplicitly = false
         desiredPlayWhenReady = autoPlay
         pendingSeekPositionMs = 0L
         pendingQueueReload = true
@@ -370,6 +460,21 @@ class QuranPlaybackManager(
         desiredPlayWhenReady = false
         connectedPlayer()?.pause()
         _recitationState.update { it.copy(isPlaying = false, isBuffering = false) }
+    }
+
+    fun stop() {
+        if (isReleased) return
+        val player = connectedPlayer()
+        clearActiveTrackState()
+        if (player is MediaController && player.isConnected) {
+            player.sendCustomCommand(
+                SessionCommand(QuranAudioService.ACTION_STOP_PLAYBACK, Bundle.EMPTY),
+                Bundle.EMPTY
+            )
+        } else if (player != null) {
+            player.stop()
+            player.clearMediaItems()
+        }
     }
 
     fun skipNext() {
@@ -562,6 +667,9 @@ class QuranPlaybackManager(
         loadedSurahNumber = null
         loadedReciterId = null
         loadedAyahCount = 0
+        if (testPlayerOverride == null) {
+            QuranAudioService.isUiControllerAttached = false
+        }
         testPlayerOverride?.removeListener(playerListener)
         testPlayerOverride = null
         mediaController?.removeListener(playerListener)
@@ -570,30 +678,40 @@ class QuranPlaybackManager(
         controllerFuture = null
     }
 
+    private fun clearActiveTrackState() {
+        currentSurah = null
+        loadedSurahNumber = null
+        loadedReciterId = null
+        loadedAyahCount = 0
+        desiredPlayWhenReady = false
+        pendingQueueReload = false
+        pendingSeekPositionMs = null
+        progressJob?.cancel()
+        progressJob = null
+        _recitationState.update { state ->
+            RecitationState(
+                selectedReciter = state.selectedReciter,
+                repeatMode = state.repeatMode,
+                autoPlayNextSurah = state.autoPlayNextSurah
+            )
+        }
+    }
+
     private fun restoreActiveSession(player: Player) {
         if (player.mediaItemCount <= 0) return
-        val item = player.currentMediaItem ?: return
-        val extras = item.mediaMetadata.extras
-        val idParts = item.mediaId.split(":")
-        val surahNum = extras?.getInt("surahNumber", 0)?.takeIf { it > 0 }
-            ?: idParts.getOrNull(1)?.toIntOrNull()
-            ?: return
-        val ayahNum = extras?.getInt("ayahInSurah", 0)?.takeIf { it > 0 }
-            ?: idParts.getOrNull(2)?.toIntOrNull()
-            ?: (player.currentMediaItemIndex + 1)
-        val reciterId = idParts.firstOrNull()?.takeIf { it.isNotBlank() && idParts.size >= 3 }
-        val surah = surahCatalog.firstOrNull { it.number == surahNum } ?: return
+        val identity = QuranMediaItemFactory.parseIdentity(
+            player.currentMediaItem,
+            player.currentMediaItemIndex
+        ) ?: return
+        val surah = surahCatalog.firstOrNull { it.number == identity.surahNumber } ?: return
 
-        val resolvedReciter = if (reciterId != null) {
-            ReciterCatalog.findById(reciterId)
+        val resolvedReciter = if (identity.reciterId != null) {
+            ReciterCatalog.findById(identity.reciterId)
         } else {
             _recitationState.value.selectedReciter
         }
-        val restoredRepeat = when (player.repeatMode) {
-            Player.REPEAT_MODE_ONE -> RecitationRepeatMode.REPEAT_AYAH
-            Player.REPEAT_MODE_ALL -> RecitationRepeatMode.REPEAT_SURAH
-            else -> RecitationRepeatMode.OFF
-        }
+        val previousRepeat = _recitationState.value.repeatMode
+        val restoredRepeat = QuranAudioService.fromPlayerRepeatMode(player.repeatMode)
 
         currentSurah = surah
         loadedSurahNumber = surah.number
@@ -615,9 +733,15 @@ class QuranPlaybackManager(
                 errorMessage = null
             )
         }
-        updateStateFromSurahAndAyah(surah, ayahNum)
+        updateStateFromSurahAndAyah(surah, identity.ayahInSurah)
+        if (restoredRepeat != previousRepeat) {
+            onRepeatModeChangedFromPlayer?.invoke(restoredRepeat)
+        }
         if (player.isPlaying) {
             startProgressPolling()
+        } else {
+            progressJob?.cancel()
+            progressJob = null
         }
     }
 
@@ -685,6 +809,7 @@ class QuranPlaybackManager(
                             controller.release()
                         } else {
                             mediaController = controller
+                            QuranAudioService.isUiControllerAttached = true
                             controllerCreationCount++
                             lastActivePlayerIdentity = System.identityHashCode(controller)
                             controller.addListener(playerListener)
@@ -696,7 +821,7 @@ class QuranPlaybackManager(
                             state.copy(
                                 isBuffering = false,
                                 isPlaying = false,
-                                errorMessage = "Audio service connection failed."
+                                errorMessage = "Unable to start playback. Please try again."
                             )
                         }
                     }
@@ -710,53 +835,22 @@ class QuranPlaybackManager(
         }
     }
 
-    private fun buildMediaItems(surah: Surah, reciter: Reciter): List<MediaItem> {
-        return surah.ayahs.map { ayah ->
-            val localFile = downloader.localAyahFile(reciter.id, surah.number, ayah.numberInSurah)
-            val uri = if (localFile.exists() && localFile.length() > 128L) {
-                Uri.fromFile(localFile)
-            } else {
-                Uri.parse(reciter.audioUrl(surah.number, ayah.numberInSurah, ayah.number))
-            }
-            val extras = Bundle().apply {
-                putInt("surahNumber", surah.number)
-                putInt("ayahInSurah", ayah.numberInSurah)
-                putInt("globalAyah", ayah.number)
-            }
-            val subtitle = if (selectedTranslationKey == "muhiuddin") {
-                ayah.bengaliTranslation.ifBlank { ayah.translation }
-            } else {
-                ayah.translation.ifBlank { ayah.bengaliTranslation }
-            }
-            val metadata = MediaMetadata.Builder()
-                .setTitle("${surah.englishName} • Ayah ${ayah.numberInSurah}/${surah.numberOfAyahs}")
-                .setArtist(reciter.name)
-                .setAlbumTitle("${surah.name} — ${surah.englishNameTranslation}")
-                .setSubtitle(subtitle)
-                .setTrackNumber(ayah.numberInSurah)
-                .setTotalTrackCount(surah.numberOfAyahs)
-                .setExtras(extras)
-                .build()
-
-            MediaItem.Builder()
-                .setMediaId("${reciter.id}:${surah.number}:${ayah.numberInSurah}")
-                .setUri(uri)
-                .setMediaMetadata(metadata)
-                .build()
-        }
-    }
-
     private fun applyRepeatModeToPlayer(player: Player, mode: RecitationRepeatMode) {
-        player.repeatMode = when (mode) {
-            RecitationRepeatMode.OFF -> Player.REPEAT_MODE_OFF
-            RecitationRepeatMode.REPEAT_AYAH -> Player.REPEAT_MODE_ONE
-            RecitationRepeatMode.REPEAT_SURAH -> Player.REPEAT_MODE_ALL
-        }
+        player.repeatMode = QuranAudioService.toPlayerRepeatMode(mode)
     }
 
     private fun syncCurrentMediaMetadata() {
         val player = attachedPlayer() ?: return
-        val surah = currentSurah ?: return
+        val identity = QuranMediaItemFactory.parseIdentity(
+            player.currentMediaItem,
+            player.currentMediaItemIndex
+        )
+        val surah = currentSurah
+        if (identity != null && (surah == null || identity.surahNumber != surah.number)) {
+            restoreActiveSession(player)
+            return
+        }
+        if (surah == null) return
         val idx = player.currentMediaItemIndex
         val ayah: Ayah = surah.ayahs.getOrNull(idx) ?: return
         updateStateFromSurahAndAyah(surah, ayah.numberInSurah)

@@ -1,8 +1,5 @@
 package com.example.ui.screens
 
-import android.Manifest
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,7 +17,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -31,9 +27,7 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.AyahZenUiState
 import com.example.data.DateFormatOption
-import com.example.data.GeoLocationResult
 import com.example.data.IslamicData
-import com.example.data.LocationHelper
 import com.example.data.PrayerCalculator
 import com.example.data.PrayerScheduleDayState
 import com.example.data.PrayerTimeSource
@@ -57,45 +51,15 @@ fun HomeScreen(
     onNavigateTab: (String) -> Unit,
     onTogglePrayer: (String) -> Unit,
     onToggleTheme: () -> Unit,
-    onOpenLocationSettings: () -> Unit = { onNavigateTab("settings") },
-    onGpsLocationReceived: ((GeoLocationResult) -> Unit)? = null,
+    onOpenPrayerSettings: () -> Unit = { onNavigateTab("settings") },
     onRefreshPrayerTimes: () -> Unit = {},
     scheduleDayState: PrayerScheduleDayState? = null,
     onSelectScheduleDayOffset: (Int) -> Unit = {},
     onRefreshScheduleDay: (Int) -> Unit = {},
     surahCount: Int = IslamicData.sampleSurahs.size
 ) {
-    val context = LocalContext.current
     val tokens = AyahZenThemeTokens.colors
     var showFullScheduleDialog by remember { mutableStateOf(false) }
-    var isDetectingGps by remember { mutableStateOf(false) }
-    var gpsHint by remember { mutableStateOf<String?>(null) }
-    val latestOnGps by rememberUpdatedState(onGpsLocationReceived)
-
-    fun detectGpsLocation() {
-        isDetectingGps = true
-        gpsHint = null
-        LocationHelper.fetchDeviceLocation(context) { result ->
-            isDetectingGps = false
-            if (result != null) {
-                latestOnGps?.invoke(result)
-            } else {
-                gpsHint = "No GPS fix — tap location above to set manually"
-            }
-        }
-    }
-
-    val gpsPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestMultiplePermissions()
-    ) { grants ->
-        val granted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
-            grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
-        if (granted) {
-            detectGpsLocation()
-        } else {
-            gpsHint = "Permission denied — tap location above to set manually"
-        }
-    }
 
     val dayOfYear = remember(uiState.gregorianDateText) {
         Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
@@ -186,91 +150,6 @@ fun HomeScreen(
                 cornerRadius = 20.dp,
                 contentPadding = PaddingValues(20.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .defaultMinSize(minHeight = 48.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable(onClick = onOpenLocationSettings)
-                            .padding(end = 8.dp)
-                            .testTag("home_location_chip"),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            imageVector = AyahZenIcons.Location,
-                            contentDescription = "Location",
-                            tint = tokens.signalRed,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Text(
-                            text = if (uiState.settings.hasCoordinates) {
-                                uiState.settings.location.uppercase()
-                            } else {
-                                "SET LOCATION • ${uiState.prayerTimes.timezone.uppercase()}"
-                            },
-                            style = MaterialTheme.typography.labelMedium,
-                            color = tokens.textMuted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    if (!uiState.settings.hasCoordinates && onGpsLocationReceived != null) {
-                        Row(
-                            modifier = Modifier
-                                .defaultMinSize(minHeight = 48.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(tokens.signalRedContainer)
-                                .border(1.dp, tokens.signalRed.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
-                                .clickable(enabled = !isDetectingGps) {
-                                    if (LocationHelper.hasLocationPermission(context)) {
-                                        detectGpsLocation()
-                                    } else {
-                                        gpsPermissionLauncher.launch(
-                                            arrayOf(
-                                                Manifest.permission.ACCESS_FINE_LOCATION,
-                                                Manifest.permission.ACCESS_COARSE_LOCATION
-                                            )
-                                        )
-                                    }
-                                }
-                                .padding(horizontal = 12.dp)
-                                .testTag("home_use_gps_button"),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = AyahZenIcons.Gps,
-                                contentDescription = "Detect GPS location",
-                                tint = tokens.signalRed,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Text(
-                                text = if (isDetectingGps) "SYNCING" else "USE GPS",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = tokens.signalRed,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                }
-                if (!uiState.settings.hasCoordinates) {
-                    gpsHint?.takeIf { it.isNotBlank() }?.let { hint ->
-                        Text(
-                            text = hint,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = tokens.signalRed
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(2.dp))
-
                 Row(
                     verticalAlignment = Alignment.Bottom,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -422,11 +301,7 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (uiState.prayerTimes.isLocationAvailable) {
-                            "01 // PRAYER MATRIX"
-                        } else {
-                            "01 // ESTIMATED BY TIMEZONE"
-                        },
+                        text = "01 // PRAYER MATRIX",
                         style = AyahZenTypography.dotLabel,
                         color = tokens.textMuted,
                         modifier = Modifier.weight(1f),
@@ -508,7 +383,7 @@ fun HomeScreen(
                             )
                             if (uiState.prayerTimes.isHighLatitudeAdjusted) {
                                 Text(
-                                    text = "• HIGH-LAT",
+                                    text = "• HIGH LATITUDE",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = tokens.signalRed,
                                     maxLines = 1
@@ -614,7 +489,7 @@ fun HomeScreen(
                             if (uiState.kaabaDistanceKm == 0) "At Kaaba"
                             else "${uiState.qiblaBearing.roundToInt()}° ${PrayerCalculator.getCompassCardinal(uiState.qiblaBearing)}"
                         } else {
-                            "Set location"
+                            "Compass"
                         },
                         icon = AyahZenIcons.Qibla,
                         accentDot = true,
@@ -796,9 +671,9 @@ fun HomeScreen(
             currentPrayerName = uiState.currentPrayerName,
             onSelectDayOffset = onSelectScheduleDayOffset,
             onRefresh = { onRefreshScheduleDay(activeSchedule.dayOffset) },
-            onOpenLocationSettings = {
+            onOpenPrayerSettings = {
                 showFullScheduleDialog = false
-                onOpenLocationSettings()
+                onOpenPrayerSettings()
             },
             onOpenTracker = {
                 showFullScheduleDialog = false

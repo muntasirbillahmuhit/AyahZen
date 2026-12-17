@@ -1,12 +1,16 @@
 package com.example
 
 import android.app.Application
+import android.content.ContentResolver
 import android.content.Context
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.test.core.app.ApplicationProvider
 import com.example.audio.QuranAudioDownloader
 import com.example.audio.QuranAudioService
+import com.example.audio.QuranMediaItemFactory
 import com.example.audio.QuranPlaybackManager
 import com.example.data.Ayah
 import com.example.data.AyahZenViewModel
@@ -14,12 +18,15 @@ import com.example.data.PreferencesRepository
 import com.example.data.RecitationRepeatMode
 import com.example.data.ReciterCatalog
 import com.example.data.Surah
+import com.example.data.TranslationCatalog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -45,6 +52,8 @@ class QuranPlaybackManagerTest {
         var repeatMode: Int = Player.REPEAT_MODE_OFF
         var setMediaItemsCalls: Int = 0
         var seekCalls: Int = 0
+        var stopCalls: Int = 0
+        var clearMediaItemsCalls: Int = 0
 
         val player: Player = Proxy.newProxyInstance(
             Player::class.java.classLoader,
@@ -95,6 +104,24 @@ class QuranPlaybackManagerTest {
                         isPlaying = false
                         notifyIsPlaying()
                     }
+                    Unit
+                }
+                "stop" -> {
+                    stopCalls++
+                    playWhenReady = false
+                    val wasPlaying = isPlaying
+                    isPlaying = false
+                    playbackState = Player.STATE_IDLE
+                    if (wasPlaying) notifyIsPlaying()
+                    notifyPlaybackState()
+                    Unit
+                }
+                "clearMediaItems" -> {
+                    clearMediaItemsCalls++
+                    queue = emptyList()
+                    currentIndex = 0
+                    positionMs = 0L
+                    notifyTimelineChanged()
                     Unit
                 }
                 "seekTo" -> {
@@ -154,12 +181,43 @@ class QuranPlaybackManagerTest {
             notifyPlaybackState()
         }
 
+        fun simulateRepeatModeChanged(mode: Int) {
+            repeatMode = mode
+            listeners.toList().forEach { it.onRepeatModeChanged(mode) }
+        }
+
+        fun simulateExternalCleared() {
+            playWhenReady = false
+            isPlaying = false
+            playbackState = Player.STATE_IDLE
+            queue = emptyList()
+            currentIndex = 0
+            positionMs = 0L
+            notifyTimelineChanged()
+        }
+
+        fun simulateExternalQueueReplacement(newQueue: List<MediaItem>, index: Int = 0) {
+            queue = newQueue
+            currentIndex = index.coerceIn(0, newQueue.lastIndex.coerceAtLeast(0))
+            positionMs = 0L
+            val item = queue.getOrNull(currentIndex)
+            listeners.toList().forEach {
+                it.onMediaItemTransition(item, Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED)
+            }
+        }
+
         private fun notifyIsPlaying() {
             listeners.toList().forEach { it.onIsPlayingChanged(isPlaying) }
         }
 
         private fun notifyPlaybackState() {
             listeners.toList().forEach { it.onPlaybackStateChanged(playbackState) }
+        }
+
+        private fun notifyTimelineChanged() {
+            listeners.toList().forEach {
+                it.onTimelineChanged(Timeline.EMPTY, Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED)
+            }
         }
     }
 
@@ -456,19 +514,55 @@ class QuranPlaybackManagerTest {
             assertEquals("muhiuddin", migratedFromLabel.selectedTranslationKey)
             assertEquals(setOf("muhiuddin"), migratedFromLabel.selectedTranslationKeys)
 
-            // Saving an explicit single source persists and normalizes both fields
+            // Saving an explicit supported Bangla source persists and normalizes both fields
             repo.saveSettings(
                 migratedFromLabel.copy(
-                    selectedTranslationKey = "ur_jalandhry",
-                    selectedTranslationKeys = setOf("sahih", "muhiuddin", "ur_jalandhry")
+                    selectedTranslationKey = "zakaria",
+                    selectedTranslationKeys = setOf("sahih", "muhiuddin", "zakaria")
                 )
             )
-            val reloaded = repo.loadSettings()
-            assertEquals("ur_jalandhry", reloaded.selectedTranslationKey)
-            assertEquals(setOf("ur_jalandhry"), reloaded.selectedTranslationKeys)
-            assertTrue(reloaded.translationLanguage.contains("Urdu"))
+            val reloadedBangla = repo.loadSettings()
+            assertEquals("zakaria", reloadedBangla.selectedTranslationKey)
+            assertEquals(setOf("zakaria"), reloadedBangla.selectedTranslationKeys)
+            assertTrue(reloadedBangla.translationLanguage.contains("Bangla"))
+
+            // Previously saved or passed unsupported language keys fall back cleanly to default English
+            rawPrefs.edit()
+                .clear()
+                .putString("selected_translation_key", "ur_jalandhry")
+                .commit()
+            val fallbackFromPrefs = repo.loadSettings()
+            assertEquals(TranslationCatalog.defaultKey, fallbackFromPrefs.selectedTranslationKey)
+            assertEquals(setOf(TranslationCatalog.defaultKey), fallbackFromPrefs.selectedTranslationKeys)
+
+            repo.saveSettings(fallbackFromPrefs.copy(selectedTranslationKey = "id_indonesian"))
+            val fallbackFromSave = repo.loadSettings()
+            assertEquals(TranslationCatalog.defaultKey, fallbackFromSave.selectedTranslationKey)
+            assertTrue(fallbackFromSave.translationLanguage.contains("English"))
         } finally {
             repo.clearAllData()
+        }
+    }
+
+    @Test
+    fun `translation catalog exposes only Bangla and English translators`() {
+        val languages = TranslationCatalog.editions.map { it.language }.toSet()
+        val languageNames = TranslationCatalog.editions.map { it.languageName }.toSet()
+        assertEquals(setOf("bn", "en"), languages)
+        assertEquals(setOf("Bangla", "English"), languageNames)
+
+        val expectedKeys = setOf(
+            "muhiuddin", "taisirul", "zakaria",
+            "sahih", "abdel_haleem", "clear_quran", "usmani", "yusuf_ali"
+        )
+        assertEquals(expectedKeys, TranslationCatalog.validKeys)
+
+        listOf(
+            "ur_jalandhry", "ur_maududi", "id_indonesian", "tr_diyanet",
+            "fr_hamidullah", "es_cortes", "hi_hindi", "ms_basmeih", "ru_kuliev"
+        ).forEach { removedKey ->
+            assertNull(TranslationCatalog.findByKey(removedKey))
+            assertEquals(TranslationCatalog.defaultKey, TranslationCatalog.resolveSingle(removedKey).key)
         }
     }
 
@@ -510,6 +604,157 @@ class QuranPlaybackManagerTest {
             viewModel.togglePrayerChecked("Isha")
             viewModel.togglePrayerChecked("Isha")
             assertEquals(initialStreak + 1, viewModel.uiState.value.streakDays)
+        } finally {
+            repo.clearAllData()
+        }
+    }
+
+    @Test
+    fun `media item factory builds offline and online uris with artwork uri and parses identity`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val reciter = ReciterCatalog.reciters.first()
+        val surah = sampleCatalog().first()
+        val localFile = QuranAudioDownloader.localAyahFile(app, reciter.id, surah.number, 2)
+        try {
+            localFile.parentFile?.mkdirs()
+            localFile.writeBytes(ByteArray(256) { 7 })
+
+            val items = QuranMediaItemFactory.buildSurahQueue(
+                context = app,
+                surah = surah,
+                reciter = reciter,
+                selectedTranslationKey = "muhiuddin"
+            )
+            assertEquals(7, items.size)
+            assertEquals("https", items[0].localConfiguration?.uri?.scheme)
+            assertEquals("file", items[1].localConfiguration?.uri?.scheme)
+            assertEquals("${reciter.id}:1:2", items[1].mediaId)
+            assertEquals("Bangla 1:2", items[1].mediaMetadata.subtitle?.toString())
+            assertEquals(MediaMetadata.MEDIA_TYPE_AUDIO_BOOK_CHAPTER, items[0].mediaMetadata.mediaType)
+            assertEquals(ContentResolver.SCHEME_ANDROID_RESOURCE, items[0].mediaMetadata.artworkUri?.scheme)
+            assertNull(items[0].mediaMetadata.artworkData)
+
+            val parsed = QuranMediaItemFactory.parseIdentity(items[1])
+            assertNotNull(parsed)
+            assertEquals(1, parsed?.surahNumber)
+            assertEquals(2, parsed?.ayahInSurah)
+            assertEquals(reciter.id, parsed?.reciterId)
+
+            val fromIdOnly = QuranMediaItemFactory.parseIdentity(
+                MediaItem.Builder().setMediaId("ar.husary:114:5").build()
+            )
+            assertEquals(114, fromIdOnly?.surahNumber)
+            assertEquals(5, fromIdOnly?.ayahInSurah)
+            assertEquals("ar.husary", fromIdOnly?.reciterId)
+        } finally {
+            localFile.delete()
+        }
+    }
+
+    @Test
+    fun `audio service custom layout reflects repeat mode cycle and includes stop action`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+
+        assertEquals(Player.REPEAT_MODE_ONE, QuranAudioService.nextRepeatMode(Player.REPEAT_MODE_OFF))
+        assertEquals(Player.REPEAT_MODE_ALL, QuranAudioService.nextRepeatMode(Player.REPEAT_MODE_ONE))
+        assertEquals(Player.REPEAT_MODE_OFF, QuranAudioService.nextRepeatMode(Player.REPEAT_MODE_ALL))
+
+        assertEquals(RecitationRepeatMode.OFF, QuranAudioService.fromPlayerRepeatMode(QuranAudioService.toPlayerRepeatMode(RecitationRepeatMode.OFF)))
+        assertEquals(RecitationRepeatMode.REPEAT_AYAH, QuranAudioService.fromPlayerRepeatMode(QuranAudioService.toPlayerRepeatMode(RecitationRepeatMode.REPEAT_AYAH)))
+        assertEquals(RecitationRepeatMode.REPEAT_SURAH, QuranAudioService.fromPlayerRepeatMode(QuranAudioService.toPlayerRepeatMode(RecitationRepeatMode.REPEAT_SURAH)))
+
+        val offLayout = QuranAudioService.buildCustomLayout(app, Player.REPEAT_MODE_OFF)
+        val oneLayout = QuranAudioService.buildCustomLayout(app, Player.REPEAT_MODE_ONE)
+        val allLayout = QuranAudioService.buildCustomLayout(app, Player.REPEAT_MODE_ALL)
+
+        assertEquals(2, offLayout.size)
+        assertEquals(QuranAudioService.ACTION_CYCLE_REPEAT, offLayout[0].sessionCommand?.customAction)
+        assertEquals(QuranAudioService.ACTION_STOP_PLAYBACK, offLayout[1].sessionCommand?.customAction)
+        assertEquals(R.drawable.ic_media_repeat_off, offLayout[0].iconResId)
+        assertEquals(R.drawable.ic_media_repeat_one, oneLayout[0].iconResId)
+        assertEquals(R.drawable.ic_media_repeat_all, allLayout[0].iconResId)
+        assertEquals(R.drawable.ic_media_stop, allLayout[1].iconResId)
+    }
+
+    @Test
+    fun `playback manager stop and external notification events stay synchronized`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val downloader = QuranAudioDownloader(app, scope)
+        val reportedRepeatModes = mutableListOf<RecitationRepeatMode>()
+        try {
+            val catalog = sampleCatalog()
+            val reciter = ReciterCatalog.reciters.first()
+            val manager = QuranPlaybackManager(
+                context = app,
+                scope = scope,
+                downloader = downloader,
+                initialReciter = reciter,
+                initialRepeatMode = RecitationRepeatMode.OFF,
+                onRepeatModeChangedFromPlayer = { reportedRepeatModes.add(it) }
+            )
+            val fake = FakeQueuePlayer()
+            manager.updateCatalog(catalog)
+            manager.attachPlayerForTest(fake.player)
+
+            manager.playSurah(1, 2)
+            assertTrue(manager.recitationState.value.hasActiveTrack)
+            assertEquals(1, manager.queueLoadCount)
+
+            // Repeat mode toggled from notification syncs state and notifies listener
+            fake.simulateRepeatModeChanged(Player.REPEAT_MODE_ONE)
+            assertEquals(RecitationRepeatMode.REPEAT_AYAH, manager.recitationState.value.repeatMode)
+            assertEquals(listOf(RecitationRepeatMode.REPEAT_AYAH), reportedRepeatModes)
+
+            // External Surah auto-advance in service restores Surah 2 without reloading queue
+            val surah2Items = QuranMediaItemFactory.buildSurahQueue(app, catalog[1], reciter, "sahih")
+            fake.simulateExternalQueueReplacement(surah2Items, index = 1)
+            assertEquals(2, manager.recitationState.value.currentSurahNumber)
+            assertEquals(2, manager.recitationState.value.currentAyahInSurah)
+            assertEquals(1, manager.queueLoadCount)
+
+            // External stop/clear from notification clears active track
+            fake.simulateExternalCleared()
+            assertFalse(manager.recitationState.value.hasActiveTrack)
+            assertFalse(manager.recitationState.value.isPlaying)
+
+            // Explicit in-app stop() stops player, clears media items, and clears active track
+            manager.playSurah(1, 1)
+            assertTrue(manager.recitationState.value.hasActiveTrack)
+            manager.stop()
+            assertEquals(1, fake.stopCalls)
+            assertEquals(1, fake.clearMediaItemsCalls)
+            assertFalse(manager.recitationState.value.hasActiveTrack)
+            assertEquals(0, fake.queue.size)
+
+            manager.release()
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun `preferences repository saves loads rejects invalid and clears playback bookmark`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val repo = PreferencesRepository(app)
+        try {
+            repo.clearAllData()
+            assertNull(repo.loadPlaybackBookmark())
+
+            repo.savePlaybackBookmark(0, 1, "ar.alafasy", 500L)
+            repo.savePlaybackBookmark(115, 1, "ar.alafasy", 500L)
+            assertNull(repo.loadPlaybackBookmark())
+
+            repo.savePlaybackBookmark(36, 12, "ar.husary", 4_250L)
+            val loaded = repo.loadPlaybackBookmark()
+            assertNotNull(loaded)
+            assertEquals(36, loaded?.surahNumber)
+            assertEquals(12, loaded?.ayahInSurah)
+            assertEquals("ar.husary", loaded?.reciterId)
+            assertEquals(4_250L, loaded?.positionMs)
+
+            repo.clearPlaybackBookmark()
+            assertNull(repo.loadPlaybackBookmark())
         } finally {
             repo.clearAllData()
         }

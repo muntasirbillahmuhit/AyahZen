@@ -1,6 +1,5 @@
 package com.example.ui.screens
 
-import android.Manifest
 import android.content.Context
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -10,11 +9,14 @@ import android.os.Build
 import android.view.Display
 import android.view.Surface
 import android.view.WindowManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,7 +26,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -39,10 +40,14 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -50,17 +55,13 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.data.AyahZenUiState
 import com.example.data.CompassMath
-import com.example.data.GeoLocationResult
 import com.example.data.LocationHelper
-import com.example.data.LocationSource
 import com.example.data.PrayerCalculator
-import com.example.data.UserSettings
 import com.example.ui.designsystem.*
 import com.example.ui.theme.AyahZenThemeTokens
 import com.example.ui.theme.AyahZenTypography
 import com.example.ui.theme.findActivity
 import java.util.Locale
-import java.util.TimeZone
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -70,18 +71,13 @@ import kotlin.math.sin
 
 private val CARDINAL_LABEL_ANGLES = listOf("N" to 0f, "E" to 90f, "S" to 180f, "W" to 270f)
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun QiblaScreen(
-    uiState: AyahZenUiState,
-    onUpdateSettings: (UserSettings) -> Unit,
-    onOpenSettings: () -> Unit,
-    onGpsLocationReceived: ((GeoLocationResult) -> Unit)? = null
+    uiState: AyahZenUiState
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val tokens = AyahZenThemeTokens.colors
-    val textMeasurer = rememberTextMeasurer()
 
     val hasCoordinates = uiState.settings.hasCoordinates
     var smoothedMagneticHeading by remember { mutableFloatStateOf(0f) }
@@ -96,104 +92,8 @@ fun QiblaScreen(
     var hasSensorReading by remember { mutableStateOf(false) }
     var isAligned by remember { mutableStateOf(false) }
     var sensorAccuracy by remember { mutableIntStateOf(SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM) }
-    var altitudeMeters by remember { mutableDoubleStateOf(uiState.altitudeMeters) }
-
-    LaunchedEffect(uiState.altitudeMeters, hasCoordinates) {
-        if (uiState.altitudeMeters != 0.0 || !hasCoordinates) {
-            altitudeMeters = uiState.altitudeMeters
-        }
-    }
-
-    var isFetchingGps by remember { mutableStateOf(false) }
-    var gpsStatus by remember {
-        mutableStateOf(
-            when {
-                hasCoordinates && uiState.settings.locationSource == LocationSource.MANUAL -> "MANUAL LOCATION"
-                LocationHelper.hasLocationPermission(context) -> "GPS READY"
-                else -> "TAP SYNC GPS"
-            }
-        )
-    }
+    val altitudeMeters = uiState.altitudeMeters
     var showCalibrationDialog by remember { mutableStateOf(false) }
-
-    val latestSettings by rememberUpdatedState(uiState.settings)
-    val latestOnGps by rememberUpdatedState(onGpsLocationReceived)
-    val latestOnUpdateSettings by rememberUpdatedState(onUpdateSettings)
-
-    fun triggerGpsSync() {
-        isFetchingGps = true
-        gpsStatus = "ACQUIRING FIX..."
-        LocationHelper.fetchDeviceLocation(context) { result ->
-            isFetchingGps = false
-            if (result != null) {
-                altitudeMeters = result.altitudeMeters
-                val callback = latestOnGps
-                if (callback != null) {
-                    callback(result)
-                } else {
-                    latestOnUpdateSettings(
-                        latestSettings.copy(
-                            location = result.label,
-                            latitude = result.latitude,
-                            longitude = result.longitude,
-                            hasCoordinates = true,
-                            locationSource = LocationSource.AUTO_GPS,
-                            timezone = TimeZone.getDefault().id
-                        )
-                    )
-                }
-                gpsStatus = if (result.accuracyMeters > 0f) {
-                    "GPS LOCK • ±${result.accuracyMeters.roundToInt()}M"
-                } else {
-                    "GPS SYNCHRONIZED"
-                }
-            } else {
-                gpsStatus = if (latestSettings.hasCoordinates) {
-                    "USING SAVED LOCATION"
-                } else {
-                    "NO GPS FIX"
-                }
-            }
-        }
-    }
-
-    val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestMultiplePermissions()
-    ) { grants ->
-        val granted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
-            grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
-        if (granted) {
-            triggerGpsSync()
-        } else {
-            gpsStatus = if (latestSettings.hasCoordinates) {
-                "USING SAVED LOCATION"
-            } else {
-                "PERMISSION DENIED"
-            }
-        }
-    }
-
-    fun requestOrSyncGps() {
-        if (LocationHelper.hasLocationPermission(context)) {
-            triggerGpsSync()
-        } else {
-            permissionLauncher.launch(
-                arrayOf(
-                    Manifest.permission.ACCESS_FINE_LOCATION,
-                    Manifest.permission.ACCESS_COARSE_LOCATION
-                )
-            )
-        }
-    }
-
-    // Automatically refresh geolocation on entry only when AUTO_GPS is active and permission is granted
-    LaunchedEffect(Unit) {
-        if (latestSettings.locationSource == LocationSource.AUTO_GPS &&
-            LocationHelper.hasLocationPermission(context)
-        ) {
-            triggerGpsSync()
-        }
-    }
 
     // Lifecycle-aware hardware sensor registration with fallback chain:
     // 1. TYPE_ROTATION_VECTOR (gyro + accel + mag)
@@ -428,22 +328,47 @@ fun QiblaScreen(
     val needsCalibration = hasSensor &&
         hasSensorReading &&
         sensorAccuracy <= SensorManager.SENSOR_STATUS_ACCURACY_LOW
-    val accuracyLabel = when {
-        !hasSensor -> "NO MAGNETOMETER"
-        !hasSensorReading -> "SENSOR STANDBY"
-        sensorAccuracy == SensorManager.SENSOR_STATUS_ACCURACY_HIGH -> "HIGH PRECISION"
-        sensorAccuracy == SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM -> "MEDIUM PRECISION"
-        else -> "LOW • CALIBRATE"
-    }
 
-    val guidanceText = when {
-        !hasCoordinates -> "SET LOCATION FOR QIBLA"
+    val statusText = when {
+        !hasCoordinates -> "LOCATION UNAVAILABLE"
         isAtKaaba -> "AT MASJID AL-HARAM"
-        !hasSensor -> "FACE ${qiblaBearing.roundToInt()}° $cardinal"
-        !hasSensorReading -> "DETECTING HEADING..."
-        isAligned -> "ALIGNED WITH KAABA"
+        !hasSensor -> "COMPASS UNAVAILABLE"
+        !hasSensorReading -> "DETECTING DIRECTION..."
+        isAligned -> "FACING QIBLA"
+        isTiltedSteeply -> "HOLD PHONE FLAT"
         relativeDelta > 0f -> "TURN RIGHT ${abs(relativeDelta).roundToInt()}°"
         else -> "TURN LEFT ${abs(relativeDelta).roundToInt()}°"
+    }
+
+    val statusDotColor = when {
+        isAligned -> tokens.signalRed
+        !hasCoordinates || !hasSensor || !hasSensorReading -> tokens.textMuted
+        else -> MaterialTheme.colorScheme.onBackground
+    }
+
+    val qiblaText = when {
+        !hasCoordinates -> "--°"
+        isAtKaaba -> "KAABA"
+        else -> "${qiblaBearing.roundToInt()}° $cardinal"
+    }
+
+    val compassText = if (hasSensor && hasSensorReading) {
+        "${trueHeading.roundToInt()}° ${PrayerCalculator.getCompassCardinal(trueHeading.toDouble())}"
+    } else {
+        "--°"
+    }
+
+    val distanceText = if (hasCoordinates) {
+        String.format(Locale.US, "%,d km", uiState.kaabaDistanceKm)
+    } else {
+        "--"
+    }
+
+    val unavailableMessage = when {
+        !hasSensor && !hasCoordinates -> "Compass and location are unavailable on this device."
+        !hasSensor -> "This device does not support a live compass. Face $qiblaText."
+        !hasCoordinates -> "Location is needed to find the Qibla direction."
+        else -> null
     }
 
     Column(
@@ -452,427 +377,112 @@ fun QiblaScreen(
             .background(MaterialTheme.colorScheme.background)
             .testTag("qibla_screen")
     ) {
-        AyahZenTopBar(
-            title = "Qibla Radar",
-            subtitle = if (hasCoordinates) {
-                "GEOLOCATION // ${uiState.settings.location}"
-            } else {
-                "GEOLOCATION // SET LOCATION"
-            },
-            trailingAction = {
-                AyahZenButton(
-                    text = if (isFetchingGps) "Syncing" else "Sync GPS",
-                    onClick = { requestOrSyncGps() },
-                    style = AyahZenButtonStyle.OUTLINED,
-                    leadingIcon = AyahZenIcons.Gps,
-                    enabled = !isFetchingGps,
-                    testTag = "qibla_sync_gps_button"
-                )
-            }
-        )
+        AyahZenTopBar(title = "Qibla")
 
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(18.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .weight(1f)
+                .fillMaxWidth()
         ) {
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
-            ) {
-                Box(
-                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    DotMatrixBadge(
-                        text = guidanceText,
-                        accentRed = isAligned || !hasSensor || !hasCoordinates
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .defaultMinSize(minHeight = 48.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable(enabled = hasSensor) { showCalibrationDialog = true },
-                    contentAlignment = Alignment.Center
-                ) {
-                    DotMatrixBadge(
-                        text = accuracyLabel,
-                        accentRed = needsCalibration
-                    )
-                }
-                if (hasSensor && hasSensorReading && isTiltedSteeply) {
-                    Box(
-                        modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        DotMatrixBadge(text = "HOLD FLAT")
-                    }
-                }
-            }
+            val isWideLandscape = maxWidth > maxHeight && maxWidth >= 600.dp
 
-            BoxWithConstraints(
-                modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.Center
-            ) {
-                val dialSize = (maxWidth).coerceIn(240.dp, 308.dp)
-                val primaryLine = MaterialTheme.colorScheme.onBackground
-                val subtleLine = tokens.borderSubtle
-                val mutedText = tokens.textMuted
-                val red = tokens.signalRed
-                val surfaceBg = MaterialTheme.colorScheme.surface
-                val cardinalStyle = MaterialTheme.typography.labelMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 12.sp
-                )
-                val measuredCardinals = remember(textMeasurer, cardinalStyle, red, mutedText) {
-                    CARDINAL_LABEL_ANGLES.map { (label, angle) ->
-                        angle to textMeasurer.measure(
-                            text = label,
-                            style = cardinalStyle.copy(color = if (label == "N") red else mutedText)
-                        )
-                    }
-                }
-                val needlePath = remember { Path() }
-
-                Box(
-                    modifier = Modifier
-                        .size(dialSize)
-                        .clip(CircleShape)
-                        .background(surfaceBg)
-                        .border(
-                            width = if (isAligned) 2.dp else 1.dp,
-                            color = if (isAligned) red else tokens.borderStrong,
-                            shape = CircleShape
-                        )
-                        .testTag("qibla_compass_dial"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Canvas(modifier = Modifier.fillMaxSize().padding(18.dp)) {
-                        val center = Offset(size.width / 2f, size.height / 2f)
-                        val radius = size.minDimension / 2f
-
-                        if (isAligned) {
-                            drawCircle(
-                                color = red.copy(alpha = 0.14f),
-                                radius = radius,
-                                center = center,
-                                style = Stroke(width = 10.dp.toPx())
-                            )
-                        }
-
-                        drawCircle(color = subtleLine, radius = radius, center = center, style = Stroke(1.dp.toPx()))
-                        drawCircle(color = subtleLine, radius = radius * 0.72f, center = center, style = Stroke(1.dp.toPx()))
-                        drawCircle(color = subtleLine, radius = radius * 0.38f, center = center, style = Stroke(1.dp.toPx()))
-
-                        drawLine(
-                            color = if (isAligned) red else primaryLine.copy(alpha = 0.7f),
-                            start = Offset(center.x, center.y - radius - 5.dp.toPx()),
-                            end = Offset(center.x, center.y - radius + 8.dp.toPx()),
-                            strokeWidth = 2.4.dp.toPx(),
-                            cap = StrokeCap.Round
-                        )
-
-                        rotate(animatedDialRotation, pivot = center) {
-                            for (deg in 0 until 360 step 5) {
-                                val isMajor = deg % 30 == 0
-                                val isMid = deg % 15 == 0
-                                val rad = deg * PI.toFloat() / 180f
-                                val startR = radius * when {
-                                    isMajor -> 0.85f
-                                    isMid -> 0.89f
-                                    else -> 0.93f
-                                }
-                                val endR = radius * 0.98f
-                                drawLine(
-                                    color = when {
-                                        deg == 0 -> red
-                                        isMajor -> primaryLine
-                                        else -> mutedText.copy(alpha = 0.45f)
-                                    },
-                                    start = Offset(center.x + startR * sin(rad), center.y - startR * cos(rad)),
-                                    end = Offset(center.x + endR * sin(rad), center.y - endR * cos(rad)),
-                                    strokeWidth = if (isMajor) 2.dp.toPx() else 1.dp.toPx(),
-                                    cap = StrokeCap.Round
-                                )
-                            }
-
-                            measuredCardinals.forEach { (angleDeg, measured) ->
-                                val rad = angleDeg * PI.toFloat() / 180f
-                                val labelRadius = radius * 0.73f
-                                val lx = center.x + labelRadius * sin(rad)
-                                val ly = center.y - labelRadius * cos(rad)
-                                // Counter-rotate each cardinal label around its center so it remains upright
-                                rotate(-animatedDialRotation, pivot = Offset(lx, ly)) {
-                                    drawText(
-                                        textLayoutResult = measured,
-                                        topLeft = Offset(
-                                            lx - measured.size.width / 2f,
-                                            ly - measured.size.height / 2f
-                                        )
-                                    )
-                                }
-                            }
-                        }
-
-                        // Hide needle until coordinates exist so 0° never misleads
-                        if (hasCoordinates && !isAtKaaba) {
-                            rotate(animatedNeedleRotation, pivot = center) {
-                                val tipY = center.y - radius * 0.64f
-                                needlePath.reset()
-                                needlePath.moveTo(center.x, tipY)
-                                needlePath.lineTo(center.x - 8.dp.toPx(), center.y - 14.dp.toPx())
-                                needlePath.lineTo(center.x, center.y - 24.dp.toPx())
-                                needlePath.lineTo(center.x + 8.dp.toPx(), center.y - 14.dp.toPx())
-                                needlePath.close()
-                                drawPath(path = needlePath, color = red)
-
-                                drawLine(
-                                    color = red,
-                                    start = center,
-                                    end = Offset(center.x, tipY + 6.dp.toPx()),
-                                    strokeWidth = 2.5.dp.toPx(),
-                                    cap = StrokeCap.Round
-                                )
-
-                                val boxSize = 14.dp.toPx()
-                                val boxLeft = center.x - boxSize / 2f
-                                val boxTop = center.y - radius * 0.85f - boxSize / 2f
-                                drawRect(
-                                    color = surfaceBg,
-                                    topLeft = Offset(boxLeft, boxTop),
-                                    size = Size(boxSize, boxSize)
-                                )
-                                drawRect(
-                                    color = if (isAligned) red else primaryLine,
-                                    topLeft = Offset(boxLeft, boxTop),
-                                    size = Size(boxSize, boxSize),
-                                    style = Stroke(width = 1.8.dp.toPx())
-                                )
-                                drawLine(
-                                    color = red,
-                                    start = Offset(boxLeft + 2.dp.toPx(), boxTop + boxSize * 0.34f),
-                                    end = Offset(boxLeft + boxSize - 2.dp.toPx(), boxTop + boxSize * 0.34f),
-                                    strokeWidth = 1.6.dp.toPx()
-                                )
-                            }
-                        }
-
-                        val levelRadius = radius * 0.14f
-                        drawCircle(
-                            color = subtleLine,
-                            radius = levelRadius,
-                            center = center,
-                            style = Stroke(1.dp.toPx())
-                        )
-                        if (hasSensor && hasSensorReading) {
-                            val rawMag = hypot(tiltX.toDouble(), tiltY.toDouble()).toFloat()
-                            val clampedMag = rawMag.coerceAtMost(1f)
-                            val scale = if (rawMag > 1e-4f) clampedMag / rawMag else 0f
-                            val bubbleOffset = Offset(
-                                center.x + tiltX * scale * levelRadius * 0.78f,
-                                center.y + tiltY * scale * levelRadius * 0.78f
-                            )
-                            drawCircle(
-                                color = if (isTiltedSteeply) mutedText.copy(alpha = 0.55f) else red.copy(alpha = 0.35f),
-                                radius = 4.dp.toPx(),
-                                center = bubbleOffset
-                            )
-                        }
-                        drawCircle(color = primaryLine, radius = 5.dp.toPx(), center = center)
-                        drawCircle(color = red, radius = 2.5.dp.toPx(), center = center)
-                    }
-                }
-            }
-
-            if (!hasCoordinates) {
-                AyahZenCard(
-                    onClick = onOpenSettings,
-                    accentBorder = true,
-                    cornerRadius = 16.dp,
-                    contentPadding = PaddingValues(14.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .defaultMinSize(minHeight = 48.dp)
-                        .testTag("qibla_location_prompt_card")
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Icon(
-                            imageVector = AyahZenIcons.Location,
-                            contentDescription = "Set location",
-                            tint = tokens.signalRed,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Location required for Qibla needle",
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "Tap Sync GPS above or open Location Setup to enter your city or coordinates.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = tokens.textMuted
-                            )
-                        }
-                        Icon(
-                            imageVector = AyahZenIcons.ChevronRight,
-                            contentDescription = "Open location setup",
-                            tint = tokens.textMuted,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                AyahZenCard(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "QIBLA BEARING",
-                        style = AyahZenTypography.dotLabel,
-                        color = tokens.textMuted
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = when {
-                            !hasCoordinates -> "--°"
-                            isAtKaaba -> "KAABA"
-                            else -> "${qiblaBearing.roundToInt()}° $cardinal"
-                        },
-                        style = AyahZenTypography.dotDisplayMedium.copy(fontSize = 24.sp),
-                        color = MaterialTheme.colorScheme.onBackground,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                AyahZenCard(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "TRUE HEADING",
-                        style = AyahZenTypography.dotLabel,
-                        color = tokens.textMuted
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = if (hasSensor && hasSensorReading) {
-                            "${trueHeading.roundToInt()}° ${PrayerCalculator.getCompassCardinal(trueHeading.toDouble())}"
-                        } else {
-                            "--°"
-                        },
-                        style = AyahZenTypography.dotDisplayMedium.copy(fontSize = 24.sp),
-                        color = if (isAligned) tokens.signalRed else MaterialTheme.colorScheme.onBackground,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                AyahZenCard(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "KAABA DISTANCE",
-                        style = AyahZenTypography.dotLabel,
-                        color = tokens.textMuted
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = if (hasCoordinates) {
-                            String.format(Locale.US, "%,d KM", uiState.kaabaDistanceKm)
-                        } else {
-                            "-- KM"
-                        },
-                        style = AyahZenTypography.monoLarge.copy(fontSize = 18.sp),
-                        color = MaterialTheme.colorScheme.onBackground,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                AyahZenCard(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "MAG DECLINATION",
-                        style = AyahZenTypography.dotLabel,
-                        color = tokens.textMuted
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = if (hasCoordinates) String.format(Locale.US, "%+.1f°", declination) else "--°",
-                        style = AyahZenTypography.monoLarge.copy(fontSize = 18.sp),
-                        color = MaterialTheme.colorScheme.onBackground,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-
-            AyahZenCard {
+            if (isWideLandscape) {
+                val dialSize = minOf(maxHeight - 40.dp, maxWidth * 0.44f).coerceIn(208.dp, 320.dp)
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 28.dp, vertical = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(36.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "TELEMETRY // GEOLOCATION",
-                        style = AyahZenTypography.dotLabel,
-                        color = tokens.textMuted,
-                        modifier = Modifier.weight(1f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                    QiblaCompassDial(
+                        dialSize = dialSize,
+                        animatedDialRotation = animatedDialRotation,
+                        animatedNeedleRotation = animatedNeedleRotation,
+                        showNeedle = hasCoordinates && !isAtKaaba,
+                        showLevelBubble = hasSensor && hasSensorReading,
+                        tiltX = tiltX,
+                        tiltY = tiltY,
+                        isTiltedSteeply = isTiltedSteeply,
+                        isAligned = isAligned,
+                        statusDescription = statusText
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = gpsStatus,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = tokens.signalRed,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+
+                    Column(
+                        modifier = Modifier.widthIn(min = 240.dp, max = 340.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(20.dp)
+                    ) {
+                        QiblaStatusRow(
+                            text = statusText,
+                            dotColor = statusDotColor,
+                            isAligned = isAligned
+                        )
+                        QiblaEssentialReadout(
+                            qiblaText = qiblaText,
+                            compassText = compassText,
+                            distanceText = distanceText,
+                            isAligned = isAligned
+                        )
+                        QiblaFooterNotice(
+                            unavailableMessage = unavailableMessage,
+                            needsCalibration = needsCalibration,
+                            onOpenCalibration = { showCalibrationDialog = true }
+                        )
+                    }
                 }
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = if (hasCoordinates) {
-                        val altSuffix = if (altitudeMeters > 1.0) " • ${altitudeMeters.roundToInt()}m" else ""
-                        "${uiState.settings.location} (${String.format(Locale.US, "%.4f", uiState.settings.latitude)}°, ${String.format(Locale.US, "%.4f", uiState.settings.longitude)}°)$altSuffix"
-                    } else {
-                        "Location not set • Tap Sync GPS or Location Setup"
-                    },
-                    style = AyahZenTypography.monoTabular,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+            } else {
+                val dialSize = minOf(maxWidth - 48.dp, maxHeight * 0.56f).coerceIn(216.dp, 312.dp)
+                val minContentHeight = (maxHeight - 32.dp).coerceAtLeast(0.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 24.dp, vertical = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
                 ) {
-                    AyahZenButton(
-                        text = "Calibrate",
-                        onClick = { showCalibrationDialog = true },
-                        style = AyahZenButtonStyle.OUTLINED,
-                        modifier = Modifier.weight(1f),
-                        testTag = "qibla_calibrate_button"
-                    )
-                    AyahZenButton(
-                        text = "Location Setup",
-                        onClick = onOpenSettings,
-                        style = AyahZenButtonStyle.PRIMARY,
-                        leadingIcon = AyahZenIcons.Location,
-                        modifier = Modifier.weight(1f),
-                        testTag = "qibla_location_setup_button"
-                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 420.dp)
+                            .heightIn(min = minContentHeight),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically)
+                    ) {
+                        QiblaStatusRow(
+                            text = statusText,
+                            dotColor = statusDotColor,
+                            isAligned = isAligned
+                        )
+
+                        QiblaCompassDial(
+                            dialSize = dialSize,
+                            animatedDialRotation = animatedDialRotation,
+                            animatedNeedleRotation = animatedNeedleRotation,
+                            showNeedle = hasCoordinates && !isAtKaaba,
+                            showLevelBubble = hasSensor && hasSensorReading,
+                            tiltX = tiltX,
+                            tiltY = tiltY,
+                            isTiltedSteeply = isTiltedSteeply,
+                            isAligned = isAligned,
+                            statusDescription = statusText
+                        )
+
+                        QiblaEssentialReadout(
+                            qiblaText = qiblaText,
+                            compassText = compassText,
+                            distanceText = distanceText,
+                            isAligned = isAligned
+                        )
+
+                        QiblaFooterNotice(
+                            unavailableMessage = unavailableMessage,
+                            needsCalibration = needsCalibration,
+                            onOpenCalibration = { showCalibrationDialog = true }
+                        )
+                    }
                 }
             }
         }
@@ -880,27 +490,408 @@ fun QiblaScreen(
 
     if (showCalibrationDialog) {
         AyahZenDialog(
-            title = "Compass Calibration",
-            subtitle = "MAGNETOMETER ACCURACY",
+            title = "Calibrate Compass",
+            subtitle = "IMPROVE ACCURACY",
             onDismissRequest = { showCalibrationDialog = false }
         ) {
             Text(
-                text = "1. Hold your device flat and away from magnetic cases, laptops, speakers, or metal surfaces.",
+                text = "1. Move away from metal objects, magnetic cases, laptops, or speakers.",
                 style = MaterialTheme.typography.bodyMedium
             )
             Text(
-                text = "2. Rotate your phone in a slow figure-eight (∞) motion three times to recalibrate all three magnetometer axes.",
+                text = "2. Slowly move your phone in a figure-8 motion three times until the compass settles.",
                 style = MaterialTheme.typography.bodyMedium
             )
+        }
+    }
+}
+
+@Composable
+private fun QiblaStatusRow(
+    text: String,
+    dotColor: androidx.compose.ui.graphics.Color,
+    isAligned: Boolean
+) {
+    val tokens = AyahZenThemeTokens.colors
+    val animatedDotColor by animateColorAsState(
+        targetValue = dotColor,
+        animationSpec = tween(durationMillis = 180),
+        label = "qiblaStatusDot"
+    )
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(vertical = 2.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(6.dp)
+                .clip(CircleShape)
+                .background(animatedDotColor)
+        )
+        Text(
+            text = text,
+            style = AyahZenTypography.dotLabel.copy(
+                fontSize = 11.sp,
+                letterSpacing = 1.4.sp
+            ),
+            color = if (isAligned) tokens.signalRed else tokens.textMuted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.testTag("qibla_status_text")
+        )
+    }
+}
+
+@Composable
+private fun QiblaEssentialReadout(
+    qiblaText: String,
+    compassText: String,
+    distanceText: String,
+    isAligned: Boolean
+) {
+    val tokens = AyahZenThemeTokens.colors
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
             Text(
-                text = if (hasCoordinates) {
-                    "3. True North declination (${String.format(Locale.US, "%+.1f°", declination)}) is automatically applied from your active geolocation."
-                } else {
-                    "3. Set your location so True North magnetic declination and your exact Qibla bearing can be calculated."
-                },
-                style = MaterialTheme.typography.bodyMedium,
+                text = qiblaText,
+                style = AyahZenTypography.dotDisplayMedium.copy(fontSize = 30.sp),
+                color = if (isAligned) tokens.signalRed else MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.testTag("qibla_direction_value")
+            )
+            Text(
+                text = "QIBLA",
+                style = AyahZenTypography.dotLabel,
                 color = tokens.textMuted
             )
+        }
+
+        DotMatrixDivider()
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = compassText,
+                    style = AyahZenTypography.monoLarge.copy(fontSize = 18.sp),
+                    color = if (isAligned) tokens.signalRed else MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("qibla_heading_value")
+                )
+                Text(
+                    text = "COMPASS",
+                    style = AyahZenTypography.dotLabel,
+                    color = tokens.textMuted
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .width(1.dp)
+                    .height(32.dp)
+                    .background(tokens.borderSubtle)
+            )
+
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = distanceText,
+                    style = AyahZenTypography.monoLarge.copy(fontSize = 18.sp),
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("qibla_distance_value")
+                )
+                Text(
+                    text = "DISTANCE",
+                    style = AyahZenTypography.dotLabel,
+                    color = tokens.textMuted
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun QiblaFooterNotice(
+    unavailableMessage: String?,
+    needsCalibration: Boolean,
+    onOpenCalibration: () -> Unit
+) {
+    val tokens = AyahZenThemeTokens.colors
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        AnimatedVisibility(
+            visible = unavailableMessage != null,
+            enter = fadeIn(tween(180)),
+            exit = fadeOut(tween(140))
+        ) {
+            Text(
+                text = unavailableMessage.orEmpty(),
+                style = MaterialTheme.typography.bodySmall,
+                color = tokens.textMuted,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .padding(horizontal = 8.dp)
+                    .testTag("qibla_unavailable_message")
+            )
+        }
+
+        AnimatedVisibility(
+            visible = needsCalibration,
+            enter = fadeIn(tween(180)),
+            exit = fadeOut(tween(140))
+        ) {
+            Box(
+                modifier = Modifier
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .border(1.dp, tokens.signalRed.copy(alpha = 0.55f), RoundedCornerShape(999.dp))
+                    .background(tokens.signalRedContainer.copy(alpha = 0.45f))
+                    .clickable(onClick = onOpenCalibration)
+                    .padding(horizontal = 18.dp, vertical = 10.dp)
+                    .testTag("qibla_calibrate_button"),
+                contentAlignment = Alignment.Center
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(tokens.signalRed)
+                    )
+                    Text(
+                        text = "CALIBRATE COMPASS",
+                        style = AyahZenTypography.dotLabel.copy(fontSize = 10.sp),
+                        color = tokens.signalRed,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QiblaCompassDial(
+    dialSize: Dp,
+    animatedDialRotation: Float,
+    animatedNeedleRotation: Float,
+    showNeedle: Boolean,
+    showLevelBubble: Boolean,
+    tiltX: Float,
+    tiltY: Float,
+    isTiltedSteeply: Boolean,
+    isAligned: Boolean,
+    statusDescription: String
+) {
+    val tokens = AyahZenThemeTokens.colors
+    val textMeasurer = rememberTextMeasurer()
+    val primaryLine = MaterialTheme.colorScheme.onBackground
+    val subtleLine = tokens.borderSubtle
+    val mutedText = tokens.textMuted
+    val red = tokens.signalRed
+    val surfaceBg = MaterialTheme.colorScheme.surface
+    val borderColor by animateColorAsState(
+        targetValue = if (isAligned) red else tokens.borderStrong,
+        animationSpec = tween(durationMillis = 180),
+        label = "qiblaBorderColor"
+    )
+    val borderWidth by animateDpAsState(
+        targetValue = if (isAligned) 2.dp else 1.dp,
+        animationSpec = tween(durationMillis = 180),
+        label = "qiblaBorderWidth"
+    )
+    val cardinalStyle = MaterialTheme.typography.labelMedium.copy(
+        fontWeight = FontWeight.Bold,
+        fontSize = 12.sp
+    )
+    val measuredCardinals = remember(textMeasurer, cardinalStyle, red, mutedText) {
+        CARDINAL_LABEL_ANGLES.map { (label, angle) ->
+            angle to textMeasurer.measure(
+                text = label,
+                style = cardinalStyle.copy(color = if (label == "N") red else mutedText)
+            )
+        }
+    }
+    val needlePath = remember { Path() }
+
+    Box(
+        modifier = Modifier
+            .size(dialSize)
+            .clip(CircleShape)
+            .background(surfaceBg)
+            .border(width = borderWidth, color = borderColor, shape = CircleShape)
+            .semantics {
+                contentDescription = "Qibla compass, $statusDescription"
+            }
+            .testTag("qibla_compass_dial"),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(18.dp)
+        ) {
+            val center = Offset(size.width / 2f, size.height / 2f)
+            val radius = size.minDimension / 2f
+
+            if (isAligned) {
+                drawCircle(
+                    color = red.copy(alpha = 0.14f),
+                    radius = radius,
+                    center = center,
+                    style = Stroke(width = 10.dp.toPx())
+                )
+            }
+
+            drawCircle(
+                color = subtleLine,
+                radius = radius,
+                center = center,
+                style = Stroke(1.dp.toPx())
+            )
+            drawCircle(
+                color = subtleLine.copy(alpha = 0.7f),
+                radius = radius * 0.62f,
+                center = center,
+                style = Stroke(1.dp.toPx())
+            )
+
+            // Fixed 12 o'clock reference marker
+            drawLine(
+                color = if (isAligned) red else primaryLine.copy(alpha = 0.75f),
+                start = Offset(center.x, center.y - radius - 5.dp.toPx()),
+                end = Offset(center.x, center.y - radius + 8.dp.toPx()),
+                strokeWidth = 2.4.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+
+            rotate(animatedDialRotation, pivot = center) {
+                for (deg in 0 until 360 step 5) {
+                    val isMajor = deg % 30 == 0
+                    val rad = deg * PI.toFloat() / 180f
+                    val startR = radius * if (isMajor) 0.87f else 0.93f
+                    val endR = radius * 0.98f
+                    drawLine(
+                        color = when {
+                            deg == 0 -> red
+                            isMajor -> primaryLine
+                            else -> mutedText.copy(alpha = 0.35f)
+                        },
+                        start = Offset(center.x + startR * sin(rad), center.y - startR * cos(rad)),
+                        end = Offset(center.x + endR * sin(rad), center.y - endR * cos(rad)),
+                        strokeWidth = if (isMajor) 1.8.dp.toPx() else 1.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                }
+
+                measuredCardinals.forEach { (angleDeg, measured) ->
+                    val rad = angleDeg * PI.toFloat() / 180f
+                    val labelRadius = radius * 0.74f
+                    val lx = center.x + labelRadius * sin(rad)
+                    val ly = center.y - labelRadius * cos(rad)
+                    rotate(-animatedDialRotation, pivot = Offset(lx, ly)) {
+                        drawText(
+                            textLayoutResult = measured,
+                            topLeft = Offset(
+                                lx - measured.size.width / 2f,
+                                ly - measured.size.height / 2f
+                            )
+                        )
+                    }
+                }
+            }
+
+            if (showNeedle) {
+                rotate(animatedNeedleRotation, pivot = center) {
+                    val tipY = center.y - radius * 0.62f
+                    needlePath.reset()
+                    needlePath.moveTo(center.x, tipY)
+                    needlePath.lineTo(center.x - 7.dp.toPx(), center.y - 14.dp.toPx())
+                    needlePath.lineTo(center.x, center.y - 22.dp.toPx())
+                    needlePath.lineTo(center.x + 7.dp.toPx(), center.y - 14.dp.toPx())
+                    needlePath.close()
+                    drawPath(path = needlePath, color = red)
+
+                    drawLine(
+                        color = red,
+                        start = center,
+                        end = Offset(center.x, tipY + 6.dp.toPx()),
+                        strokeWidth = 2.2.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+
+                    val boxSize = 13.dp.toPx()
+                    val boxLeft = center.x - boxSize / 2f
+                    val boxTop = center.y - radius * 0.85f - boxSize / 2f
+                    drawRect(
+                        color = surfaceBg,
+                        topLeft = Offset(boxLeft, boxTop),
+                        size = Size(boxSize, boxSize)
+                    )
+                    drawRect(
+                        color = if (isAligned) red else primaryLine,
+                        topLeft = Offset(boxLeft, boxTop),
+                        size = Size(boxSize, boxSize),
+                        style = Stroke(width = 1.6.dp.toPx())
+                    )
+                    drawLine(
+                        color = red,
+                        start = Offset(boxLeft + 2.dp.toPx(), boxTop + boxSize * 0.34f),
+                        end = Offset(boxLeft + boxSize - 2.dp.toPx(), boxTop + boxSize * 0.34f),
+                        strokeWidth = 1.5.dp.toPx()
+                    )
+                }
+            }
+
+            val levelRadius = radius * 0.11f
+            drawCircle(
+                color = subtleLine,
+                radius = levelRadius,
+                center = center,
+                style = Stroke(1.dp.toPx())
+            )
+            if (showLevelBubble) {
+                val rawMag = hypot(tiltX.toDouble(), tiltY.toDouble()).toFloat()
+                val clampedMag = rawMag.coerceAtMost(1f)
+                val scale = if (rawMag > 1e-4f) clampedMag / rawMag else 0f
+                val bubbleOffset = Offset(
+                    center.x + tiltX * scale * levelRadius * 0.78f,
+                    center.y + tiltY * scale * levelRadius * 0.78f
+                )
+                drawCircle(
+                    color = if (isTiltedSteeply) mutedText.copy(alpha = 0.55f) else red.copy(alpha = 0.35f),
+                    radius = 3.5.dp.toPx(),
+                    center = bubbleOffset
+                )
+            }
+            drawCircle(color = primaryLine, radius = 4.5.dp.toPx(), center = center)
+            drawCircle(color = red, radius = 2.dp.toPx(), center = center)
         }
     }
 }

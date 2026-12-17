@@ -592,7 +592,7 @@ fun DotMatrixProgressBar(
 @Composable
 fun AyahZenLoadingIndicator(
     modifier: Modifier = Modifier,
-    label: String = "SYNCHRONIZING"
+    label: String = "LOADING"
 ) {
     val tokens = AyahZenThemeTokens.colors
     Column(

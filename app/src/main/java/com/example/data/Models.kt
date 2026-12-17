@@ -138,9 +138,7 @@ data class TranslationEdition(
     val language: String,
     val languageName: String,
     val resourceId: Int? = null,
-    val alQuranSlug: String? = null,
-    val isBundled: Boolean = false,
-    val isRtl: Boolean = false
+    val isBundled: Boolean = false
 )
 
 object TranslationCatalog {
@@ -201,73 +199,10 @@ object TranslationCatalog {
             language = "en",
             languageName = "English",
             resourceId = 22
-        ),
-        TranslationEdition(
-            key = "ur_jalandhry",
-            author = "Fateh Muhammad Jalandhry",
-            language = "ur",
-            languageName = "Urdu",
-            alQuranSlug = "ur.jalandhry",
-            isRtl = true
-        ),
-        TranslationEdition(
-            key = "ur_maududi",
-            author = "Abul A'la Maududi",
-            language = "ur",
-            languageName = "Urdu",
-            alQuranSlug = "ur.maududi",
-            isRtl = true
-        ),
-        TranslationEdition(
-            key = "id_indonesian",
-            author = "Indonesian Ministry of Religious Affairs",
-            language = "id",
-            languageName = "Indonesian",
-            alQuranSlug = "id.indonesian"
-        ),
-        TranslationEdition(
-            key = "tr_diyanet",
-            author = "Diyanet İşleri Başkanlığı",
-            language = "tr",
-            languageName = "Turkish",
-            alQuranSlug = "tr.diyanet"
-        ),
-        TranslationEdition(
-            key = "fr_hamidullah",
-            author = "Muhammad Hamidullah",
-            language = "fr",
-            languageName = "French",
-            alQuranSlug = "fr.hamidullah"
-        ),
-        TranslationEdition(
-            key = "es_cortes",
-            author = "Julio Cortés",
-            language = "es",
-            languageName = "Spanish",
-            alQuranSlug = "es.cortes"
-        ),
-        TranslationEdition(
-            key = "hi_hindi",
-            author = "Suhel Farooq Khan & Saifur Rahman Nadwi",
-            language = "hi",
-            languageName = "Hindi",
-            alQuranSlug = "hi.hindi"
-        ),
-        TranslationEdition(
-            key = "ms_basmeih",
-            author = "Abdullah Muhammad Basmeih",
-            language = "ms",
-            languageName = "Malay",
-            alQuranSlug = "ms.basmeih"
-        ),
-        TranslationEdition(
-            key = "ru_kuliev",
-            author = "Elmir Kuliev",
-            language = "ru",
-            languageName = "Russian",
-            alQuranSlug = "ru.kuliev"
         )
     )
+
+    val supportedLanguages: Set<String> = setOf("bn", "en")
 
     const val defaultKey: String = "sahih"
 
@@ -291,8 +226,7 @@ data class AyahTranslationItem(
     val author: String,
     val language: String,
     val text: String,
-    val languageName: String = "",
-    val isRtl: Boolean = false
+    val languageName: String = ""
 )
 
 data class AyahTranslationsState(

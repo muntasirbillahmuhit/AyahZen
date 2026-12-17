@@ -570,8 +570,7 @@ fun QuranScreen(
                                         author = selectedEdition.author,
                                         language = selectedEdition.language,
                                         text = it,
-                                        languageName = selectedEdition.languageName,
-                                        isRtl = selectedEdition.isRtl
+                                        languageName = selectedEdition.languageName
                                     )
                                 }
 
@@ -589,9 +588,9 @@ fun QuranScreen(
                                     text = resolvedItem.text,
                                     style = MaterialTheme.typography.bodyMedium.copy(
                                         lineHeight = 23.sp,
-                                        textDirection = if (selectedEdition.isRtl) TextDirection.Rtl else TextDirection.Ltr
+                                        textDirection = TextDirection.Ltr
                                     ),
-                                    textAlign = if (selectedEdition.isRtl) TextAlign.End else TextAlign.Start,
+                                    textAlign = TextAlign.Start,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.fillMaxWidth()
                                 )
@@ -599,7 +598,7 @@ fun QuranScreen(
                                 val fallbackNote = if (selectedEdition.isBundled) {
                                     "Translation is not currently available for this Ayah."
                                 } else {
-                                    "${selectedEdition.author} (${selectedEdition.languageName}) loads when reciting this Surah, or choose an offline source in Settings."
+                                    "${selectedEdition.author} (${selectedEdition.languageName}) loads when reciting this Surah, or choose an offline translation in Settings."
                                 }
                                 Text(
                                     text = fallbackNote,
@@ -652,7 +651,7 @@ fun QuranScreen(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
-                                        text = "SWITCH SOURCE",
+                                        text = "SWITCH BOOK",
                                         style = AyahZenTypography.dotLabel.copy(fontSize = 9.sp),
                                         color = tokens.signalRed
                                     )
@@ -706,7 +705,7 @@ fun QuranScreen(
                                 Spacer(modifier = Modifier.height(8.dp))
 
                                 if (ayahTafsir == null || ayahTafsir.isLoading) {
-                                    AyahZenLoadingIndicator(label = "FETCHING ${tafsirState.selectedSource.name.uppercase()}...")
+                                    AyahZenLoadingIndicator(label = "LOADING ${tafsirState.selectedSource.name.uppercase()}...")
                                 } else if (ayahTafsir.isUnavailable || ayahTafsir.tafsirText.isBlank()) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
@@ -844,7 +843,7 @@ fun QuranScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "${recitationState.selectedReciter.arabicName} • ${recitationState.selectedReciter.bitrateLabel}",
+                                    text = "${recitationState.selectedReciter.arabicName} • ${recitationState.selectedReciter.style}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = tokens.textMuted
                                 )

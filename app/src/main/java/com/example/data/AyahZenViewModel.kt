@@ -113,7 +113,15 @@ class AyahZenViewModel(application: Application) : AndroidViewModel(application)
         initialReciter = ReciterCatalog.findById(_uiState.value.settings.selectedReciterId),
         initialRepeatMode = _uiState.value.settings.recitationRepeatMode,
         initialAutoPlayNextSurah = _uiState.value.settings.autoPlayNextSurah,
-        initialTranslationKey = _uiState.value.settings.selectedTranslationKey
+        initialTranslationKey = _uiState.value.settings.selectedTranslationKey,
+        onRepeatModeChangedFromPlayer = { mode ->
+            if (_uiState.value.settings.recitationRepeatMode != mode) {
+                repo.saveRecitationRepeatMode(mode)
+                _uiState.update { state ->
+                    state.copy(settings = state.settings.copy(recitationRepeatMode = mode))
+                }
+            }
+        }
     )
     val recitationState: StateFlow<RecitationState> = playbackManager.recitationState
     val recitationMetaState: StateFlow<RecitationState> = playbackManager.recitationState
@@ -393,6 +401,11 @@ class AyahZenViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun toggleRecitationPlayPause() = playbackManager.togglePlayPause()
+
+    fun stopRecitation() {
+        playSurahJob?.cancel()
+        playbackManager.stop()
+    }
 
     fun skipNextAyahOrSurah() = playbackManager.skipNext()
 
@@ -859,6 +872,10 @@ class AyahZenViewModel(application: Application) : AndroidViewModel(application)
                 statusNote = null
             )
         }
+    }
+
+    fun onHostStarted() {
+        playbackManager.reattachActiveSessionIfRunning()
     }
 
     fun refreshOnForeground() {

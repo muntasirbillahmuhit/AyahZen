@@ -48,7 +48,7 @@ private interface QuranComApi {
     @GET("api/v4/verses/by_key/{verseKey}")
     suspend fun getVerseTranslations(
         @Path("verseKey") verseKey: String,
-        @Query("translations") translations: String = "161,213,20,85,84"
+        @Query("translations") translations: String = "161,213,20,85,131,84,22"
     ): QuranComVerseResponse
 }
 
@@ -58,12 +58,6 @@ private interface AlQuranCloudTafsirApi {
         @Path("verseKey") verseKey: String,
         @Path("edition") edition: String
     ): AlQuranCloudTafsirResponse
-
-    @GET("v1/ayah/{verseKey}/editions/{editions}")
-    suspend fun getAyahEditions(
-        @Path("verseKey") verseKey: String,
-        @Path("editions") editions: String
-    ): AlQuranCloudMultiAyahResponse
 }
 
 private data class QuranComTafsirResponse(
@@ -98,19 +92,6 @@ private data class AlQuranCloudTafsirAyahData(
     @SerializedName("text") val text: String? = null
 )
 
-private data class AlQuranCloudMultiAyahResponse(
-    @SerializedName("code") val code: Int = 0,
-    @SerializedName("data") val data: List<AlQuranCloudAyahEditionData> = emptyList()
-)
-
-private data class AlQuranCloudAyahEditionData(
-    @SerializedName("text") val text: String? = null,
-    @SerializedName("edition") val edition: AlQuranCloudEditionMeta? = null
-)
-
-private data class AlQuranCloudEditionMeta(
-    @SerializedName("identifier") val identifier: String? = null
-)
 
 class TafsirRepository {
     private val tafsirCache = ConcurrentHashMap<String, String>()
@@ -242,8 +223,7 @@ class TafsirRepository {
             author = author,
             language = language,
             text = text,
-            languageName = languageName,
-            isRtl = isRtl
+            languageName = languageName
         )
 
     private fun seedBundledTranslations(
@@ -275,8 +255,9 @@ class TafsirRepository {
         bundledAyah: Ayah?,
         selectedEditions: List<TranslationEdition>
     ): List<AyahTranslationItem> {
+        val supportedEditions = selectedEditions.filter { it.language in TranslationCatalog.supportedLanguages }
         val verseCache = seedBundledTranslations(surahNumber, ayahInSurah, bundledAyah)
-        return selectedEditions.mapNotNull { verseCache[it.key] }
+        return supportedEditions.mapNotNull { verseCache[it.key] }
     }
 
     suspend fun getTranslations(
@@ -285,10 +266,11 @@ class TafsirRepository {
         bundledAyah: Ayah?,
         selectedEditions: List<TranslationEdition> = listOf(TranslationCatalog.resolveSingle(null))
     ): Pair<List<AyahTranslationItem>, Set<String>> = withContext(Dispatchers.IO) {
+        val supportedEditions = selectedEditions.filter { it.language in TranslationCatalog.supportedLanguages }
         val verseKey = "$surahNumber:$ayahInSurah"
         val verseCache = seedBundledTranslations(surahNumber, ayahInSurah, bundledAyah)
 
-        val missing = selectedEditions.filter { !verseCache.containsKey(it.key) }
+        val missing = supportedEditions.filter { !verseCache.containsKey(it.key) }
         if (missing.isNotEmpty()) {
             val byResourceId = missing.mapNotNull { edition ->
                 edition.resourceId?.let { id -> id to edition }
@@ -310,50 +292,10 @@ class TafsirRepository {
                     // Leave uncached so a later attempt can succeed when online.
                 }
             }
-
-            val bySlug = missing.mapNotNull { edition ->
-                val slug = edition.alQuranSlug?.takeIf { edition.resourceId == null && it.isNotBlank() }
-                slug?.let { it to edition }
-            }.toMap()
-            if (bySlug.size == 1) {
-                val (slug, edition) = bySlug.entries.first()
-                try {
-                    val resp = alQuranCloudApi.getAyahTafsir(verseKey, slug)
-                    if (resp.code == 200) {
-                        val clean = TafsirFormatter.cleanHtml(resp.data?.text.orEmpty())
-                        if (clean.isNotBlank()) {
-                            verseCache[edition.key] = edition.toItem(clean)
-                        }
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    // Leave uncached so a later attempt can succeed when online.
-                }
-            } else if (bySlug.size > 1) {
-                val slugsParam = bySlug.keys.joinToString(",")
-                try {
-                    val resp = alQuranCloudApi.getAyahEditions(verseKey, slugsParam)
-                    if (resp.code == 200) {
-                        resp.data.forEach { entry ->
-                            val identifier = entry.edition?.identifier ?: return@forEach
-                            val edition = bySlug[identifier] ?: return@forEach
-                            val clean = TafsirFormatter.cleanHtml(entry.text.orEmpty())
-                            if (clean.isNotBlank()) {
-                                verseCache[edition.key] = edition.toItem(clean)
-                            }
-                        }
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    // Leave uncached so a later attempt can succeed when online.
-                }
-            }
         }
 
-        val orderedItems = selectedEditions.mapNotNull { verseCache[it.key] }
-        val unavailableKeys = selectedEditions
+        val orderedItems = supportedEditions.mapNotNull { verseCache[it.key] }
+        val unavailableKeys = supportedEditions
             .filter { !verseCache.containsKey(it.key) }
             .mapTo(linkedSetOf()) { it.key }
         Pair(orderedItems, unavailableKeys)

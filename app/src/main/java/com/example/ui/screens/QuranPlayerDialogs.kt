@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import com.example.data.Reciter
 import com.example.data.Surah
 import com.example.data.TafsirSource
+import com.example.data.TranslationCatalog
 import com.example.data.TranslationEdition
 import com.example.ui.designsystem.AyahZenDialog
 import com.example.ui.designsystem.AyahZenIcons
@@ -45,18 +46,22 @@ fun TranslatorPickerDialog(
     var query by remember { mutableStateOf("") }
     var languageFilter by remember { mutableStateOf("all") }
 
-    val availableLanguages = remember(editions) {
+    val supportedEditions = remember(editions) {
+        editions.filter { it.language in TranslationCatalog.supportedLanguages }
+    }
+
+    val availableLanguages = remember(supportedEditions) {
         val seen = linkedMapOf<String, String>()
         seen["all"] = "All"
-        editions.forEach { ed ->
+        supportedEditions.forEach { ed ->
             seen.putIfAbsent(ed.language, ed.languageName)
         }
         seen.entries.toList()
     }
 
-    val filtered = remember(editions, query, languageFilter) {
+    val filtered = remember(supportedEditions, query, languageFilter) {
         val q = query.trim()
-        editions.filter { ed ->
+        supportedEditions.filter { ed ->
             val matchesLang = languageFilter == "all" || ed.language == languageFilter
             val matchesQuery = q.isEmpty() ||
                 ed.author.contains(q, ignoreCase = true) ||
@@ -68,14 +73,14 @@ fun TranslatorPickerDialog(
 
     AyahZenDialog(
         title = "Translation Source",
-        subtitle = "SINGLE TRANSLATION • ${editions.size} SOURCES",
+        subtitle = "SINGLE TRANSLATION • ${supportedEditions.size} SOURCES",
         onDismissRequest = onDismiss,
         dismissText = "Close"
     ) {
         AyahZenTextField(
             value = query,
             onValueChange = { query = it },
-            placeholder = "Search translator or language...",
+            placeholder = "Search Bangla or English translator...",
             leadingIcon = AyahZenIcons.Search,
             testTag = "translator_search_input"
         )
@@ -336,7 +341,7 @@ fun ReciterPickerDialog(
                             color = if (isSelected) tokens.signalRed else MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "${reciter.arabicName} • ${reciter.style} • ${reciter.bitrateLabel}",
+                            text = "${reciter.arabicName} • ${reciter.style}",
                             style = MaterialTheme.typography.labelSmall,
                             color = tokens.textMuted
                         )

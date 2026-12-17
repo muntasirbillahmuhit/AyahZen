@@ -44,7 +44,7 @@ private val ONBOARDING_PAGES = listOf(
         indexLabel = "01 / 03",
         tag = "SPIRITUAL RHYTHM",
         title = "Find Peace.\nLive Islam.",
-        description = "A calm, monochrome sanctuary with astronomical prayer times, Hijri dates, and zero visual clutter.",
+        description = "A calm, monochrome sanctuary with accurate prayer times, Hijri dates, and zero visual clutter.",
         drawableRes = R.drawable.img_onboarding_zen
     ),
     OnboardingPage(
@@ -57,8 +57,8 @@ private val ONBOARDING_PAGES = listOf(
     OnboardingPage(
         indexLabel = "03 / 03",
         tag = "TRUE ALIGNMENT",
-        title = "Qibla Radar &\nDaily Tracker.",
-        description = "Align seamlessly toward the Kaaba using live device sensors and maintain your daily prayer consistency.",
+        title = "Qibla Compass &\nDaily Tracker.",
+        description = "Align seamlessly toward the Kaaba with a live compass and maintain your daily prayer consistency.",
         drawableRes = R.drawable.img_onboarding_compass,
         isCircularImage = true
     )

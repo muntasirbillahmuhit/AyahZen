@@ -106,7 +106,7 @@ fun ToolsScreen(
         } else {
             AyahZenTopBar(
                 title = "Spiritual Tools",
-                subtitle = "UTILITIES // 06 MODULES",
+                subtitle = "UTILITIES // 06 TOOLS",
                 trailingAction = {
                     AyahZenButton(
                         text = "Hijri Events",

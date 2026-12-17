@@ -1,10 +1,17 @@
 package com.example
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.AudioManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -15,13 +22,16 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.audio.QuranAudioService
 import com.example.data.AyahZenUiState
 import com.example.data.AyahZenViewModel
 import com.example.data.Surah
@@ -32,8 +42,14 @@ import com.example.ui.screens.*
 import com.example.ui.theme.AyahZenTheme
 
 class MainActivity : ComponentActivity() {
+    private var openPlayerSignal by mutableIntStateOf(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        volumeControlStream = AudioManager.STREAM_MUSIC
+        if (consumeOpenPlayerExtra(intent)) {
+            openPlayerSignal++
+        }
         enableEdgeToEdge()
         setContent {
             val viewModel: AyahZenViewModel = viewModel()
@@ -42,8 +58,10 @@ class MainActivity : ComponentActivity() {
 
             DisposableEffect(lifecycleOwner, viewModel) {
                 val observer = LifecycleEventObserver { _, event ->
-                    if (event == Lifecycle.Event.ON_RESUME) {
-                        viewModel.refreshOnForeground()
+                    when (event) {
+                        Lifecycle.Event.ON_START -> viewModel.onHostStarted()
+                        Lifecycle.Event.ON_RESUME -> viewModel.refreshOnForeground()
+                        else -> Unit
                     }
                 }
                 lifecycleOwner.lifecycle.addObserver(observer)
@@ -57,10 +75,27 @@ class MainActivity : ComponentActivity() {
             ) {
                 AyahZenAppRoot(
                     viewModel = viewModel,
-                    uiState = uiState
+                    uiState = uiState,
+                    openPlayerSignal = openPlayerSignal
                 )
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (consumeOpenPlayerExtra(intent)) {
+            openPlayerSignal++
+        }
+    }
+
+    private fun consumeOpenPlayerExtra(intent: Intent?): Boolean {
+        val shouldOpen = intent?.getBooleanExtra(QuranAudioService.EXTRA_OPEN_PLAYER, false) == true
+        if (shouldOpen) {
+            intent?.removeExtra(QuranAudioService.EXTRA_OPEN_PLAYER)
+        }
+        return shouldOpen
     }
 }
 
@@ -68,9 +103,16 @@ class MainActivity : ComponentActivity() {
 fun AyahZenAppRoot(
     viewModel: AyahZenViewModel,
     uiState: AyahZenUiState,
-    skipSplashForTest: Boolean = false
+    skipSplashForTest: Boolean = false,
+    openPlayerSignal: Int = 0
 ) {
-    var showSplash by rememberSaveable { mutableStateOf(!skipSplashForTest) }
+    var showSplash by rememberSaveable { mutableStateOf(!skipSplashForTest && openPlayerSignal == 0) }
+
+    LaunchedEffect(openPlayerSignal) {
+        if (openPlayerSignal > 0) {
+            showSplash = false
+        }
+    }
 
     when {
         showSplash -> {
@@ -80,7 +122,11 @@ fun AyahZenAppRoot(
             OnboardingScreen(onComplete = { viewModel.completeOnboarding() })
         }
         else -> {
-            MainNavigationShell(viewModel = viewModel, uiState = uiState)
+            MainNavigationShell(
+                viewModel = viewModel,
+                uiState = uiState,
+                openPlayerSignal = openPlayerSignal
+            )
         }
     }
 }
@@ -88,14 +134,56 @@ fun AyahZenAppRoot(
 @Composable
 private fun MainNavigationShell(
     viewModel: AyahZenViewModel,
-    uiState: AyahZenUiState
+    uiState: AyahZenUiState,
+    openPlayerSignal: Int = 0
 ) {
     var currentTab by rememberSaveable { mutableStateOf("home") }
     var pendingSettingsCategory by remember { mutableStateOf<SettingsCategory?>(null) }
-    var showFullPlayer by remember { mutableStateOf(false) }
+    var showFullPlayer by rememberSaveable { mutableStateOf(false) }
+    var lastHandledOpenPlayerSignal by rememberSaveable { mutableIntStateOf(0) }
+    var pendingOpenPlayer by rememberSaveable { mutableStateOf(false) }
 
     val surahs by viewModel.surahs.collectAsStateWithLifecycle()
     val recitationMeta by viewModel.recitationMetaState.collectAsStateWithLifecycle()
+
+    val context = LocalContext.current
+    var hasRequestedPostNotifications by rememberSaveable { mutableStateOf(false) }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+        onResult = { }
+    )
+
+    LaunchedEffect(openPlayerSignal) {
+        if (openPlayerSignal > lastHandledOpenPlayerSignal) {
+            lastHandledOpenPlayerSignal = openPlayerSignal
+            pendingOpenPlayer = recitationMeta.hasActiveTrack ||
+                QuranAudioService.hasLoadedMedia ||
+                QuranAudioService.hasActiveSession
+        }
+    }
+
+    LaunchedEffect(pendingOpenPlayer, recitationMeta.hasActiveTrack) {
+        if (pendingOpenPlayer && recitationMeta.hasActiveTrack) {
+            showFullPlayer = true
+            pendingOpenPlayer = false
+        }
+    }
+
+    LaunchedEffect(recitationMeta.hasActiveTrack) {
+        if (!recitationMeta.hasActiveTrack) {
+            showFullPlayer = false
+            if (!QuranAudioService.hasLoadedMedia && !QuranAudioService.hasActiveSession) {
+                pendingOpenPlayer = false
+            }
+        } else if (!hasRequestedPostNotifications &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            hasRequestedPostNotifications = true
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
     val downloadStates by viewModel.downloadStates.collectAsStateWithLifecycle()
     val tafsirState by viewModel.tafsirState.collectAsStateWithLifecycle()
     val multiAyahTafsirMap by viewModel.multiAyahTafsirMap.collectAsStateWithLifecycle()
@@ -163,11 +251,10 @@ private fun MainNavigationShell(
                                     }
                                     viewModel.updateSettings(uiState.settings.copy(themeMode = next))
                                 },
-                                onOpenLocationSettings = {
-                                    pendingSettingsCategory = SettingsCategory.LOCATION_PRAYER
+                                onOpenPrayerSettings = {
+                                    pendingSettingsCategory = SettingsCategory.PRAYER_CALCULATION
                                     currentTab = "settings"
                                 },
-                                onGpsLocationReceived = { viewModel.applyGpsLocation(it) },
                                 onRefreshPrayerTimes = { viewModel.refreshPrayerTimesAndLocation() },
                                 scheduleDayState = scheduleDayState,
                                 onSelectScheduleDayOffset = { viewModel.loadScheduleDay(it) },
@@ -202,15 +289,7 @@ private fun MainNavigationShell(
                                 onOpenSurah = { viewModel.loadSurahTransliterationIfNeeded(it) },
                                 onOpenFullPlayer = { showFullPlayer = true }
                             )
-                            "qibla" -> QiblaScreen(
-                                uiState = uiState,
-                                onUpdateSettings = { viewModel.updateSettings(it) },
-                                onOpenSettings = {
-                                    pendingSettingsCategory = SettingsCategory.LOCATION_PRAYER
-                                    currentTab = "settings"
-                                },
-                                onGpsLocationReceived = { viewModel.applyGpsLocation(it) }
-                            )
+                            "qibla" -> QiblaScreen(uiState = uiState)
                             "tools", "tracker", "duas", "tasbeeh", "names", "hadith", "calculator" -> {
                                 ToolsScreen(
                                     uiState = uiState,
@@ -228,8 +307,7 @@ private fun MainNavigationShell(
                                 onUpdateSettings = { viewModel.updateSettings(it) },
                                 onReplayOnboarding = { viewModel.replayOnboarding() },
                                 initialCategory = pendingSettingsCategory,
-                                onConsumeInitialCategory = { pendingSettingsCategory = null },
-                                onGpsLocationReceived = { viewModel.applyGpsLocation(it) }
+                                onConsumeInitialCategory = { pendingSettingsCategory = null }
                             )
                         }
                     }
@@ -255,7 +333,11 @@ private fun MainNavigationShell(
                     screenContent(Modifier.weight(1f))
                     QuranMiniPlayerSlot(
                         viewModel = viewModel,
-                        onExpand = { showFullPlayer = true }
+                        onExpand = { showFullPlayer = true },
+                        onClose = {
+                            showFullPlayer = false
+                            viewModel.stopRecitation()
+                        }
                     )
                 }
             }
@@ -268,7 +350,11 @@ private fun MainNavigationShell(
                     Column(modifier = Modifier.fillMaxWidth()) {
                         QuranMiniPlayerSlot(
                             viewModel = viewModel,
-                            onExpand = { showFullPlayer = true }
+                            onExpand = { showFullPlayer = true },
+                            onClose = {
+                                showFullPlayer = false
+                                viewModel.stopRecitation()
+                            }
                         )
                         AyahZenBottomBar(
                             items = navItems,
@@ -298,14 +384,17 @@ private fun MainNavigationShell(
 @Composable
 private fun QuranMiniPlayerSlot(
     viewModel: AyahZenViewModel,
-    onExpand: () -> Unit
+    onExpand: () -> Unit,
+    onClose: () -> Unit
 ) {
     val recitationState by viewModel.recitationState.collectAsStateWithLifecycle()
     if (recitationState.hasActiveTrack) {
         QuranMiniPlayer(
             recitationState = recitationState,
             onTogglePlayPause = { viewModel.toggleRecitationPlayPause() },
+            onSkipPrevious = { viewModel.skipPreviousAyahOrSurah() },
             onSkipNext = { viewModel.skipNextAyahOrSurah() },
+            onClose = onClose,
             onExpand = onExpand
         )
     }

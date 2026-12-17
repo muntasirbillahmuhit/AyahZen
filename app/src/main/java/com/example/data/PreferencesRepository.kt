@@ -223,7 +223,59 @@ class PreferencesRepository(context: Context) {
         prefs.edit().putStringSet("quran_bookmarks", HashSet(bookmarks)).apply()
     }
 
+    fun savePlaybackBookmark(
+        surahNumber: Int,
+        ayahInSurah: Int,
+        reciterId: String,
+        positionMs: Long
+    ) {
+        if (surahNumber !in 1..114) return
+        prefs.edit()
+            .putInt("playback_surah", surahNumber)
+            .putInt("playback_ayah", ayahInSurah.coerceAtLeast(1))
+            .putString("playback_reciter", reciterId)
+            .putLong("playback_position_ms", positionMs.coerceAtLeast(0L))
+            .apply()
+    }
+
+    fun loadPlaybackBookmark(): PlaybackBookmark? {
+        val surah = prefs.getInt("playback_surah", 0)
+        if (surah !in 1..114) return null
+        val ayah = prefs.getInt("playback_ayah", 1).coerceAtLeast(1)
+        val reciter = prefs.getString("playback_reciter", null)
+            ?.takeIf { it.isNotBlank() }
+            ?: prefs.getString("selected_reciter_id", "ar.alafasy")
+            ?: "ar.alafasy"
+        val positionMs = prefs.getLong("playback_position_ms", 0L).coerceAtLeast(0L)
+        return PlaybackBookmark(
+            surahNumber = surah,
+            ayahInSurah = ayah,
+            reciterId = reciter,
+            positionMs = positionMs
+        )
+    }
+
+    fun clearPlaybackBookmark() {
+        prefs.edit()
+            .remove("playback_surah")
+            .remove("playback_ayah")
+            .remove("playback_reciter")
+            .remove("playback_position_ms")
+            .apply()
+    }
+
+    fun saveRecitationRepeatMode(mode: RecitationRepeatMode) {
+        prefs.edit().putString("recitation_repeat_mode", mode.name).apply()
+    }
+
     companion object {
         private val PRAYER_NAMES = listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha")
     }
 }
+
+data class PlaybackBookmark(
+    val surahNumber: Int,
+    val ayahInSurah: Int,
+    val reciterId: String,
+    val positionMs: Long
+)

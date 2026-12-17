@@ -32,7 +32,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.AyahZenUiState
-import com.example.data.GeoLocationResult
 import com.example.data.UserSettings
 import com.example.ui.designsystem.AyahZenCard
 import com.example.ui.designsystem.AyahZenIcons
@@ -47,8 +46,7 @@ fun SettingsScreen(
     onUpdateSettings: (UserSettings) -> Unit,
     onReplayOnboarding: () -> Unit,
     initialCategory: SettingsCategory? = null,
-    onConsumeInitialCategory: () -> Unit = {},
-    onGpsLocationReceived: ((GeoLocationResult) -> Unit)? = null
+    onConsumeInitialCategory: () -> Unit = {}
 ) {
     var selectedCategory by remember { mutableStateOf<SettingsCategory?>(initialCategory) }
     val latestOnConsumeInitialCategory by rememberUpdatedState(onConsumeInitialCategory)
@@ -111,16 +109,11 @@ fun SettingsScreen(
                             settings = uiState.settings,
                             onUpdateSettings = onUpdateSettings
                         )
-                        SettingsCategory.LOCATION_PRAYER -> LocationPrayerCategoryContent(
-                            settings = uiState.settings,
-                            onUpdateSettings = onUpdateSettings,
-                            onGpsLocationReceived = onGpsLocationReceived
-                        )
-                        SettingsCategory.QURAN -> QuranCategoryContent(
+                        SettingsCategory.PRAYER_CALCULATION -> PrayerCalculationCategoryContent(
                             settings = uiState.settings,
                             onUpdateSettings = onUpdateSettings
                         )
-                        SettingsCategory.NOTIFICATIONS -> NotificationsCategoryContent(
+                        SettingsCategory.QURAN -> QuranCategoryContent(
                             settings = uiState.settings,
                             onUpdateSettings = onUpdateSettings
                         )
@@ -153,7 +146,7 @@ private fun SettingsCategoryList(
     ) {
         item(key = "settings_module_banner") {
             Text(
-                text = "06 // SYSTEM MODULES",
+                text = "${categories.size.toString().padStart(2, '0')} // CATEGORIES",
                 style = AyahZenTypography.dotLabel,
                 color = tokens.textMuted,
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
